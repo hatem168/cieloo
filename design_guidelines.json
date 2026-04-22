@@ -1,0 +1,168 @@
+{
+  "theme": "LIGHT",
+  "archetype": "4 (Swiss & High-Contrast) - Modern French SaaS (Pennylane/Qonto inspired)",
+  "typography": {
+    "heading_font": "Outfit",
+    "body_font": "Manrope",
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap",
+    "hierarchy": {
+      "h1": "text-4xl font-semibold tracking-tight text-slate-900",
+      "h2": "text-2xl font-semibold tracking-tight text-slate-800",
+      "h3": "text-xl font-medium tracking-tight text-slate-800",
+      "h4": "text-lg font-medium tracking-tight text-slate-800",
+      "body": "text-sm text-slate-600 leading-relaxed",
+      "overline": "text-xs font-bold tracking-[0.2em] uppercase text-slate-500",
+      "numbers": "font-mono text-sm tracking-tight text-slate-700"
+    }
+  },
+  "colors": {
+    "background": {
+      "page": "bg-slate-50",
+      "card": "bg-white",
+      "sidebar": "bg-[#0F172A]",
+      "sidebar_active": "bg-[#1E293B]",
+      "overlay": "bg-slate-900/50 backdrop-blur-sm"
+    },
+    "text": {
+      "primary": "text-slate-900",
+      "secondary": "text-slate-600",
+      "tertiary": "text-slate-400",
+      "inverse": "text-white",
+      "brand": "text-blue-600"
+    },
+    "brand": {
+      "primary": "bg-blue-600",
+      "primary_hover": "hover:bg-blue-700",
+      "primary_text": "text-white",
+      "accent": "bg-sky-500"
+    },
+    "status": {
+      "success": "bg-emerald-50 text-emerald-700 border border-emerald-200",
+      "warning": "bg-amber-50 text-amber-700 border border-amber-200",
+      "error": "bg-red-50 text-red-700 border border-red-200",
+      "info": "bg-blue-50 text-blue-700 border border-blue-200"
+    },
+    "border": {
+      "default": "border-slate-200",
+      "subtle": "border-slate-100",
+      "focus": "focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+    }
+  },
+  "spacing": {
+    "page_padding": "p-6 md:p-8",
+    "card_padding": "p-6",
+    "gap_small": "gap-4",
+    "gap_medium": "gap-6",
+    "gap_large": "gap-8",
+    "section_margin": "mb-8"
+  },
+  "components": {
+    "button": {
+      "primary": "inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none",
+      "secondary": "inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2",
+      "ghost": "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500",
+      "danger": "inline-flex items-center justify-center rounded-lg bg-red-50 border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+    },
+    "card": {
+      "base": "rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden",
+      "header": "px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center",
+      "body": "p-6",
+      "footer": "px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end",
+      "interactive": "transition-all hover:border-blue-300 hover:shadow-md cursor-pointer",
+      "selected": "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600"
+    },
+    "input": {
+      "wrapper": "space-y-1.5",
+      "base": "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 transition-colors",
+      "label": "block text-sm font-medium text-slate-700",
+      "hint": "text-xs text-slate-500"
+    },
+    "table": {
+      "container": "w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm",
+      "table": "min-w-full divide-y divide-slate-200",
+      "header": "bg-slate-50 px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500",
+      "row": "bg-white hover:bg-slate-50 transition-colors divide-x divide-transparent",
+      "cell": "whitespace-nowrap px-6 py-4 text-sm text-slate-600",
+      "sub_row": "bg-slate-50/50",
+      "sub_cell": "whitespace-nowrap px-6 py-3 text-sm text-slate-500 pl-12 relative before:content-[''] before:absolute before:left-6 before:top-0 before:w-px before:h-full before:bg-slate-200"
+    },
+    "badge": {
+      "base": "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+    },
+    "sidebar": {
+      "container": "flex h-full w-64 flex-col bg-[#0F172A] border-r border-slate-800 shrink-0 print:hidden",
+      "header": "h-16 flex items-center px-6 border-b border-slate-800",
+      "nav": "flex-1 overflow-y-auto py-4 px-3 space-y-1",
+      "link": "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800 hover:text-white group",
+      "link_active": "bg-blue-600/10 text-blue-400 group-hover:bg-blue-600/20 group-hover:text-blue-300"
+    },
+    "wizard_step": {
+      "container": "flex items-center justify-between relative w-full mb-8",
+      "line_bg": "absolute top-1/2 left-0 w-full h-0.5 bg-slate-200 -z-10 -translate-y-1/2",
+      "line_active": "absolute top-1/2 left-0 h-0.5 bg-blue-600 -z-10 -translate-y-1/2 transition-all duration-500 ease-in-out",
+      "step_wrapper": "flex flex-col items-center gap-2 bg-slate-50 px-2",
+      "step": "flex h-10 w-10 items-center justify-center rounded-full border-2 bg-white text-sm font-semibold transition-colors duration-300",
+      "step_pending": "border-slate-300 text-slate-500",
+      "step_current": "border-blue-600 text-blue-600 ring-4 ring-blue-50",
+      "step_completed": "border-blue-600 bg-blue-600 text-white",
+      "label": "text-xs font-medium text-slate-500 text-center absolute -bottom-6 w-32 left-1/2 -translate-x-1/2",
+      "label_active": "text-blue-600 font-semibold",
+      "label_completed": "text-slate-900"
+    },
+    "stepper_input": {
+      "container": "flex items-center rounded-lg border border-slate-200 bg-white p-1",
+      "button": "flex h-8 w-8 items-center justify-center rounded-md hover:bg-slate-100 text-slate-600 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none",
+      "value": "w-12 text-center text-sm font-semibold text-slate-900"
+    }
+  },
+  "layout": {
+    "app": "flex h-screen w-full overflow-hidden bg-slate-50 font-sans text-slate-900",
+    "main_content": "flex-1 flex flex-col h-full overflow-hidden",
+    "header": "h-16 border-b border-slate-200 bg-white flex items-center justify-between px-8 shrink-0 print:hidden",
+    "scrollable_area": "flex-1 overflow-y-auto p-6 md:p-8",
+    "print": {
+      "hide": "print:hidden",
+      "page": "print:block print:w-full print:h-auto print:bg-white print:p-0 print:m-0 print:shadow-none print:text-black",
+      "table": "print:border-slate-300 print:shadow-none",
+      "break_inside": "print:break-inside-avoid"
+    }
+  },
+  "icons": {
+    "library": "lucide-react",
+    "recommendations": {
+      "client": "Building2",
+      "contrat": "FileText",
+      "modules": "Blocks",
+      "tarifs": "CreditCard",
+      "tva": "Percent",
+      "remises": "Tag",
+      "devises": "Coins",
+      "apercu": "Eye",
+      "save": "Save",
+      "print": "Printer",
+      "export": "Download",
+      "add": "Plus",
+      "remove": "Minus",
+      "users": "Users",
+      "caisse": "MonitorSmartphone",
+      "formation": "GraduationCap",
+      "check": "Check",
+      "chevron_right": "ChevronRight",
+      "euro": "Euro",
+      "logout": "LogOut",
+      "settings": "Settings"
+    }
+  },
+  "images": {
+    "urls": []
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the 'print' layout utilities for the Pro Forma page. It must format correctly when printed to PDF.",
+    "The Logo 'CielOo' should be implemented using typography: `<span className='font-bold text-white tracking-tight text-xl'>Ciel</span><span className='font-light text-blue-400 text-xl'>Oo</span>` in the sidebar.",
+    "Ensure the hierarchical rows in the recap table use the `sub_row` and `sub_cell` classes to denote child items (like users under a module). Notice the pseudo-element in `sub_cell` to create a visual tree line.",
+    "Do NOT use TypeScript (.tsx). Use standard React files (.js / .jsx).",
+    "ALL interactive elements (buttons, inputs, links, wizard steps) MUST include a `data-testid` attribute for testing (e.g. `data-testid='save-contract-button'`).",
+    "Use Lucide-React for all icons. Do not use emojis.",
+    "Avoid purple gradients; stick to the provided clean Slate/Blue SaaS color palette."
+  ]
+}
