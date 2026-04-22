@@ -17,6 +17,7 @@ import {
   Sparkles,
   Store,
   Trash2,
+  Lock,
 } from "lucide-react";
 import { MODULES_DEF, fmtEUR, fmtTND, computeTotals, createPosInstance } from "@/lib/store";
 import RecapTable from "@/components/RecapTable";
@@ -48,14 +49,17 @@ export default function Prospect() {
       },
     }));
 
-  const setUsers = (v) =>
+  const setModExtraUsers = (id, v) =>
     updateDraft((d) => ({
       ...d,
-      users: { ...d.users, count: Math.max(0, parseInt(v) || 0) },
+      modules: {
+        ...d.modules,
+        [id]: { ...d.modules[id], extraUsers: Math.max(0, parseInt(v) || 0) },
+      },
     }));
 
   const addPos = () =>
-    updateDraft((d) => ({ ...d, posInstances: [...d.posInstances, createPosInstance("", 1)] }));
+    updateDraft((d) => ({ ...d, posInstances: [...d.posInstances, createPosInstance("", 0)] }));
 
   const removePos = (id) =>
     updateDraft((d) => ({
@@ -69,7 +73,7 @@ export default function Prospect() {
       posInstances: d.posInstances.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
     }));
 
-  const posActive = draft.posInstances.length > 0;
+  const activeModules = MODULES_DEF.filter((m) => draft.modules[m.id]?.active);
 
   return (
     <div className="min-h-screen w-full bg-slate-50">
@@ -150,11 +154,13 @@ export default function Prospect() {
         {step === 1 && (
           <Section
             title="Choisissez vos modules"
-            subtitle={`${MODULES_DEF.length} modules essentiels · ${draft.pModule} € / module / mois — POS en multi-enseignes à l'étape suivante`}
+            subtitle="Chaque module inclut 1 administrateur métier · POS en multi-enseignes à l'étape suivante"
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {MODULES_DEF.map((m) => {
-                const active = draft.modules[m.id]?.active;
+                const mod = draft.modules[m.id];
+                const active = mod?.active;
+                const price = mod.price ?? draft.pModule;
                 return (
                   <button
                     key={m.id}
@@ -180,43 +186,80 @@ export default function Prospect() {
                       </div>
                     </div>
                     <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                      <div className="text-sm font-semibold text-blue-700 nums">
-                        {draft.pModule} € / mois
-                      </div>
+                      <div className="text-sm font-semibold text-blue-700 nums">{price} € / mois</div>
                       <div className="text-[11px] text-emerald-600 font-medium">✓ Admin inclus</div>
                     </div>
                   </button>
                 );
               })}
             </div>
-
             <NavButtons onNext={() => setStep(2)} nextLabel="Configuration" />
           </Section>
         )}
 
         {/* STEP 2 */}
         {step === 2 && (
-          <Section title="Configurez vos accès" subtitle="Utilisateurs supplémentaires + enseignes POS (caisses)">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
-              <ConfigCard
-                icon={Users}
-                label="Utilisateurs supplémentaires"
-                hint={`${draft.pUser} € / utilisateur supplémentaire / mois`}
-              >
-                <div className="flex items-center justify-between">
-                  <Stepper value={draft.users.count} onChange={setUsers} min={0} testid="prospect-users" />
-                  <div className="text-sm text-slate-600 nums">
-                    × {draft.pUser} € ={" "}
-                    <strong className="text-slate-900">
-                      {fmtEUR(draft.users.count * draft.pUser)}
-                    </strong>{" "}
-                    / mois
-                  </div>
+          <Section
+            title="Configurez vos accès"
+            subtitle="Utilisateurs par module · Enseignes POS (caisses principales + supplémentaires)"
+          >
+            {/* Users per module */}
+            <div className="rounded-xl border border-slate-200 bg-white p-5 mb-6">
+              <div className="flex items-center gap-2 mb-2">
+                <Users size={16} className="text-blue-600" />
+                <div className="font-display font-semibold text-slate-900 text-sm">
+                  Utilisateurs par module
                 </div>
-                <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-700 mt-4">
-                  <strong>{t.moduleRows.length} administrateur(s) métier inclus</strong> — 1 par module sélectionné
+              </div>
+              <div className="text-xs text-slate-500 mb-4">
+                1 administrateur inclus par module · {draft.pUser} € / utilisateur supplémentaire / mois
+              </div>
+
+              {activeModules.length === 0 ? (
+                <div className="rounded-lg border-2 border-dashed border-slate-200 bg-slate-50/40 py-6 text-center text-sm text-slate-500">
+                  Activez au moins un module à l'étape 1.
                 </div>
-              </ConfigCard>
+              ) : (
+                <div className="space-y-2">
+                  {activeModules.map((m) => {
+                    const mod = draft.modules[m.id];
+                    const extra = mod.extraUsers || 0;
+                    const cost = extra * draft.pUser;
+                    return (
+                      <div
+                        key={m.id}
+                        className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-3 items-center rounded-lg border border-slate-200 bg-slate-50/40 p-3"
+                      >
+                        <div>
+                          <div className="font-display font-semibold text-slate-900 text-sm">
+                            {m.name}
+                          </div>
+                          <div className="text-xs text-emerald-700 font-medium mt-0.5">
+                            ✓ 1 utilisateur Back-office inclus
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">
+                            Utilisateurs supp.
+                          </div>
+                          <Stepper
+                            value={extra}
+                            onChange={(v) => setModExtraUsers(m.id, v)}
+                            min={0}
+                            testid={`prospect-mod-users-${m.id}`}
+                          />
+                        </div>
+                        <div className="text-right md:min-w-[120px]">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Coût</div>
+                          <div className="font-display font-semibold text-slate-900 nums">
+                            {fmtEUR(cost)} / mois
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* POS Instances */}
@@ -229,7 +272,7 @@ export default function Prospect() {
                       Enseignes CielOo POS
                     </div>
                     <div className="text-xs text-slate-500">
-                      Ajoutez une instance POS par enseigne (back-office dédié + X caisses)
+                      1 Caisse Principale + (n) Caisses supplémentaires par enseigne
                     </div>
                   </div>
                 </div>
@@ -244,46 +287,67 @@ export default function Prospect() {
 
               {draft.posInstances.length === 0 ? (
                 <div className="rounded-lg border-2 border-dashed border-slate-200 bg-slate-50/40 py-8 text-center text-sm text-slate-500">
-                  Aucune enseigne POS configurée. Cliquez sur « Ajouter une enseigne » pour activer le module POS.
+                  Aucune enseigne POS configurée.
                 </div>
               ) : (
                 <div className="space-y-2">
                   {draft.posInstances.map((pos, idx) => {
+                    const total = 1 + (pos.caissesSup || 0);
                     const brut =
-                      draft.pCaisse1 + Math.max(0, (pos.caisses || 1) - 1) * draft.pCaisseN;
+                      draft.pCaisse1 + Math.max(0, pos.caissesSup || 0) * draft.pCaisseN;
                     return (
                       <div
                         key={pos.id}
-                        className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto_auto] gap-3 items-center rounded-lg border border-slate-200 bg-slate-50/40 p-3"
+                        className="rounded-lg border border-slate-200 bg-slate-50/40 p-3 space-y-3"
                       >
-                        <input
-                          value={pos.name}
-                          placeholder={`Nom de l'enseigne #${idx + 1} (ex : Carrefour Tunis)`}
-                          data-testid={`prospect-pos-name-${idx}`}
-                          onChange={(e) => setPosField(pos.id, "name", e.target.value)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                        />
-                        <div>
-                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">Caisses</div>
-                          <Stepper
-                            value={pos.caisses}
-                            onChange={(v) => setPosField(pos.id, "caisses", Math.max(1, parseInt(v) || 1))}
-                            min={1}
-                            testid={`prospect-pos-caisses-${idx}`}
+                        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-center">
+                          <input
+                            value={pos.name}
+                            placeholder={`Nom de l'enseigne #${idx + 1} (ex : Carrefour Tunis)`}
+                            data-testid={`prospect-pos-name-${idx}`}
+                            onChange={(e) => setPosField(pos.id, "name", e.target.value)}
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
                           />
+                          <button
+                            onClick={() => removePos(pos.id)}
+                            data-testid={`prospect-pos-remove-${idx}`}
+                            className="p-2 rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors justify-self-end"
+                            title="Supprimer"
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </div>
-                        <div className="text-right">
-                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Brut</div>
-                          <div className="font-display font-semibold text-blue-700 nums">{fmtEUR(brut)}</div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                          <div>
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5 flex items-center gap-1.5">
+                              <Lock size={10} /> Caisse principale
+                            </div>
+                            <div className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 nums">
+                              1 caisse · {draft.pCaisse1} €
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">
+                              Caisses supp.
+                            </div>
+                            <Stepper
+                              value={pos.caissesSup || 0}
+                              onChange={(v) =>
+                                setPosField(pos.id, "caissesSup", Math.max(0, parseInt(v) || 0))
+                              }
+                              min={0}
+                              testid={`prospect-pos-caisses-sup-${idx}`}
+                            />
+                          </div>
+                          <div className="text-right md:text-left">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              {total} caisse(s) · Brut
+                            </div>
+                            <div className="font-display font-semibold text-blue-700 nums">
+                              {fmtEUR(brut)} / mois
+                            </div>
+                          </div>
                         </div>
-                        <button
-                          onClick={() => removePos(pos.id)}
-                          data-testid={`prospect-pos-remove-${idx}`}
-                          className="p-2 rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors justify-self-end"
-                          title="Supprimer"
-                        >
-                          <Trash2 size={16} />
-                        </button>
                       </div>
                     );
                   })}
@@ -300,7 +364,7 @@ export default function Prospect() {
           <Section title="Services & Formation" subtitle="Prestations uniques facturées à la mise en service">
             <div className="space-y-4">
               {draft.sf.map((l, i) => {
-                if (l.requiresPOS && !posActive) return null;
+                if (l.requiresPOS && draft.posInstances.length === 0) return null;
                 if (!l.active) return null;
                 return (
                   <div key={l.id} className="rounded-xl border border-slate-200 bg-white p-5">
@@ -371,7 +435,6 @@ export default function Prospect() {
                 </div>
               </div>
             </div>
-
             <NavButtons onPrev={() => setStep(2)} onNext={() => setStep(4)} nextLabel="Récapitulatif" />
           </Section>
         )}
@@ -393,9 +456,7 @@ export default function Prospect() {
                 </div>
               </div>
             </div>
-
             <RecapTable state={draft} totals={t} />
-
             <div className="mt-6 flex items-center justify-between flex-wrap gap-3">
               <button
                 onClick={() => setStep(3)}
@@ -454,19 +515,6 @@ function NavButtons({ onPrev, onNext, nextLabel = "Suivant" }) {
       >
         {nextLabel} <ArrowRight size={16} />
       </button>
-    </div>
-  );
-}
-
-function ConfigCard({ icon: Icon, label, hint, children }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <div className="flex items-center gap-2 mb-2">
-        <Icon size={16} className="text-blue-600" />
-        <div className="font-display font-semibold text-slate-900 text-sm">{label}</div>
-      </div>
-      {hint && <div className="text-xs text-slate-500 mb-4">{hint}</div>}
-      {children}
     </div>
   );
 }

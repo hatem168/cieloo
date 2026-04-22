@@ -53,7 +53,7 @@ export default function ApercuPanel() {
           icon={Package}
           label="Modules retenus"
           value={modNames || "Aucun"}
-          sub={`${totals.moduleRows.length + totals.posInstances.length} module(s) · ${state.users.count} utilisateurs supp.`}
+          sub={`${totals.moduleRows.length + totals.posInstances.length} module(s) · ${totals.totalExtraUsers} utilisateurs supp.`}
         />
         <SynthCard
           icon={Sparkles}

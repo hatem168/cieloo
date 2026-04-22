@@ -75,15 +75,13 @@ export default function RecapTable({ state, totals }) {
   const modulesRows = [];
   totals.moduleRows.forEach((m) => {
     modulesRows.push({ key: "m-" + m.id, ...m });
-    if (totals.userRow && totals.userRow.hostId === m.id) {
-      modulesRows.push({ key: "u-" + m.id, sub: true, ...totals.userRow });
+    const userSub = totals.moduleUserSubRows.find((u) => u.hostId === m.id);
+    if (userSub) {
+      modulesRows.push({ key: "u-" + m.id, sub: true, ...userSub });
     }
   });
   totals.posInstances.forEach((p) => {
     modulesRows.push({ key: "p-main-" + p.id, ...p.mainRow });
-    if (totals.userRow && totals.userRow.hostId === p.id && !totals.moduleRows.length) {
-      modulesRows.push({ key: "u-" + p.id, sub: true, ...totals.userRow });
-    }
     if (p.subRow) modulesRows.push({ key: "p-sub-" + p.id, sub: true, ...p.subRow });
     if (p.remiseRow) modulesRows.push({ key: "p-rem-" + p.id, ...p.remiseRow });
   });

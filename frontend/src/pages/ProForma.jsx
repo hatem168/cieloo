@@ -21,7 +21,7 @@ export default function ProForma() {
   ].join(" + ") || "—";
 
   const totalEnseignes = totals.posInstances.length;
-  const totalCaisses = totals.posInstances.reduce((s, p) => s + p.caisses, 0);
+  const totalCaisses = totals.posInstances.reduce((s, p) => s + (p.caissesTotal || 0), 0);
 
   return (
     <div className="min-h-screen bg-slate-100 py-10">
@@ -103,7 +103,7 @@ export default function ProForma() {
             <div className="text-[10px] uppercase tracking-[0.15em] text-slate-500">Composition</div>
             <div className="font-display font-semibold text-slate-900 mt-1">{modNames}</div>
             <div className="text-xs text-blue-600 mt-1">
-              {totals.moduleRows.length + totalEnseignes} module(s) · {state.users.count} utilisateur(s) supplémentaire(s)
+              {totals.moduleRows.length + totalEnseignes} module(s) · {totals.totalExtraUsers} utilisateur(s) supp. · {totals.totalIncludedUsers} admin(s) inclus
               {totalEnseignes > 0 && ` · ${totalEnseignes} enseigne(s) POS · ${totalCaisses} caisse(s)`}
             </div>
           </div>
@@ -321,15 +321,11 @@ function buildModuleRows(totals) {
   const rows = [];
   totals.moduleRows.forEach((m) => {
     rows.push({ ...m, kind: "module" });
-    if (totals.userRow && totals.userRow.hostId === m.id) {
-      rows.push({ ...totals.userRow, kind: "sub" });
-    }
+    const userSub = totals.moduleUserSubRows.find((u) => u.hostId === m.id);
+    if (userSub) rows.push({ ...userSub, kind: "sub" });
   });
   totals.posInstances.forEach((p) => {
     rows.push({ ...p.mainRow, kind: "module" });
-    if (totals.userRow && totals.userRow.hostId === p.id && !totals.moduleRows.length) {
-      rows.push({ ...totals.userRow, kind: "sub" });
-    }
     if (p.subRow) rows.push({ ...p.subRow, kind: "sub" });
     if (p.remiseRow) rows.push({ ...p.remiseRow, kind: "remise" });
   });

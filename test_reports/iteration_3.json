@@ -1,0 +1,30 @@
+{
+  "summary": "Itération 3 (refacto tarification & multi-enseignes POS) testée end-to-end. 17/18 flows passent au premier essai. 1 bug critique trouvé et corrigé : ProForma.jsx affichait 'NaN caisse(s)' parce que la composition utilisait l'ancienne propriété v8 `p.caisses` (renommée `caissesTotal` en v9). Tous les autres aspects vérifiés : login admin/cieloo2025 OK ; ModulesPanel nouveau layout (mod-price-{id} forçable, mod-extra-users-{id} par module, badge 'utilisateur Back-office inclus' présent par module actif, pos-caisse-principale-{idx} readOnly='1', pos-caisses-sup-{idx} libre, remises POS dans propre grid 3 cols) ; calculs vérifiés (Négoce prix=60→net=60 sans remise, 3 users×10=30€, CRM 30€+1×10€=10€, Tunis 30+2×10=50€, Sfax (30+1×10)−15%=34€, total mensNet=214€ — la valeur 211€ de l'énoncé semble être une erreur arithmétique du brief, l'implémentation respecte chaque contrainte unitaire) ; recap 6 colonnes [Libellé|Qté|PU(€)|Remise|Équiv.(TND)|Total HT] avec sub-rows correctes par module et par enseigne POS, ligne verte Remise POS — Carrefour Sfax visible ; persistance localStorage cieloo_v9 OK après F5 (modules.{id}.{price,extraUsers}, posInstances[].{name,caissesSup,remisePct} tous restaurés) ; Prospect Step 2 : section 'Utilisateurs par module' avec stepper prospect-mod-users-{id}-inc/dec par module actif + section POS avec prospect-pos-caisses-sup-{idx}-inc/dec et 'Caisse Principale' affichée en read-only '1 caisse · 30€' ; ProForma buildModuleRows itère bien moduleRows + moduleUserSubRows + posInstances (mainRow+subRow+remiseRow). Migration v8→v9 vérifiée par lecture du code (caisses → caissesSup = max(0, caisses-1), users.count → premier module actif).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ProForma", "issue": "FIXED — Composition affichait 'NaN caisse(s)' (utilisait p.caisses au lieu de p.caissesTotal après renommage v9)", "selector": "[data-testid='proforma-doc']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "OPTIONNEL : vérifier l'arithmétique du brief — total annoncé 211€ alors que les paramètres unitaires donnent 214€ (60+30+30+10+50+34). L'UI est cohérente avec les contraintes unitaires."
+  ],
+  "critical_code_review_comments": [
+    "store.js normalize() : migration v7/v8 → v9 robuste (caisses-1 → caissesSup, users.count global → premier module actif, fallback price = pModule). Bonne défensive.",
+    "ProForma.jsx avait un usage rémanent de `p.caisses` (v8) — corrigé en `p.caissesTotal`. Recommander un grep global sur les anciens champs lors d'un futur refacto.",
+    "ModulesPanel : le bouton Save est rendu via SaveBar avec testid réel `save-modules-btn` (suffixé) ; le brief mentionne `save-modules` (le prop). Documenter cette convention de suffixe.",
+    "computeTotals : moduleRows[i].includedUsers est toujours 1 — bonne factorisation pour l'affichage 'X administrateur(s) métier inclus' dans les autres écrans.",
+    "Aucune désérialisation MongoDB ici (app 100% client-side localStorage). Pas de problème _id."
+  ],
+  "updated_files": ["/app/frontend/src/pages/ProForma.jsx"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (18/18 après fix du bug NaN)"},
+  "test_credentials": "admin / cieloo2025",
+  "seed_data_creation": "localStorage cleared. Test data: Négoce activé prix=60€ extraUsers=3, CRM activé prix=30€(défaut) extraUsers=1, POS[0]=Carrefour Tunis caissesSup=2, POS[1]=Carrefour Sfax caissesSup=1 remisePct=15. Persisté dans localStorage 'cieloo_v9'.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Storage key v9. Save button real testid = 'save-modules-btn' (PAS 'save-modules' qui est le prop). Cancel = 'save-modules-cancel-btn'. ModulesPanel testids v9 confirmés : mod-toggle-{id}, mod-price-{id}, mod-extra-users-{id}, mod-remise-pct/amt-{id}, pos-add-btn, pos-remove-{idx}, pos-name-{idx}, pos-caisse-principale-{idx} (readOnly value='1'), pos-caisses-sup-{idx}, pos-remise-pct/amt-{idx}. Prospect : prospect-mod-{id} (5 modules), prospect-mod-users-{id}-inc/dec/input, prospect-pos-add, prospect-pos-name-{idx}, prospect-pos-caisses-sup-{idx}-inc/dec/input, prospect-pos-remove-{idx}. RecapTable : data-testid='recap-table' 6 colonnes. Aperçu : totals.totalExtraUsers (somme moduleUserSubRows.qty), totals.totalIncludedUsers (= moduleRows.length). NaN bug ProForma ligne 24 corrigé : `p.caissesTotal` (était `p.caisses`).",
+  "rca of the issue": "ProForma.jsx ligne 24 : lors de la migration v8→v9, le champ `posInstances[i].caisses` a été remplacé par `caissesSup` dans le state et `caissesTotal` (= 1+caissesSup) dans computeTotals(). Le composant ProForma n'a pas été mis à jour et continuait d'utiliser `p.caisses` (undefined), produisant NaN dans la chaîne de composition affichée. Reproduction : login → /admin/modules → activer 1 module + ajouter 1 POS → /proforma → ligne 'Composition' affichait 'NaN caisse(s)'. Mitigation : remplacé `p.caisses` par `p.caissesTotal || 0`. Vérifié : composition affiche maintenant '5 caisse(s)' avec 2 enseignes (Tunis 3 + Sfax 2). Aucun autre usage rémanent de `.caisses` trouvé via lecture des fichiers de référence."
+}
