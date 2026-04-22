@@ -43,9 +43,17 @@ Refonte du module "Gestion des Devis" : ajout d'un bouton Enregistrer explicite 
 - [x] Cumul : remises ligne + remise globale sur abonnement
 - [x] Migration legacy v7 → v8 automatique au premier chargement
 
+### Itération 3 (22/04/2026) — Tarification flexible + POS structuré
+- [x] **Prix forçable par module** : chaque module actif a son propre `price` (input) — prend le pas sur le `pModule` global par défaut
+- [x] **1 utilisateur Back-office inclus par module** (affiché en badge vert, non facturé)
+- [x] **Utilisateurs supplémentaires par module** (plus de compteur global) — chaque module a son `extraUsers` facturé à `pUser` € / utilisateur
+- [x] **POS Caisse Principale verrouillée (qty=1)** + **Caisses supplémentaires** (input libre) — champ `pos-caisse-principale-{idx}` en readonly, `pos-caisses-sup-{idx}` éditable
+- [x] Badge "1 administrateur POS inclus" par instance POS
+- [x] Migration auto `localStorage v8 → v9` : `caisses` → `caissesSup = max(0, caisses-1)`, `users.count` global → distribué au premier module actif
+- [x] Récapitulatif mis à jour : sous-lignes "Utilisateurs supp. — {Module}" par module, ligne principale POS renommée "Module POS — {enseigne} — Caisse principale"
+
 ### Tests
-- **Itération 1** : 18/18 flows OK (`/app/test_reports/iteration_1.json`)
-- **Itération 2** : 18/18 flows OK (`/app/test_reports/iteration_2.json`)
+- Itération 3 : 18/18 flows OK (`/app/test_reports/iteration_3.json`) — 1 bug trouvé et corrigé par testing agent (affichage NaN caisses dans ProForma)
 
 ## Backlog / Améliorations à venir (confirmé par utilisateur)
 - **Historique Multi-devis** : liste des offres par client, sélecteur, recherche (nécessite backend FastAPI + MongoDB)
