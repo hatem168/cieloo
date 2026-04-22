@@ -17,33 +17,44 @@ Refonte du module "Gestion des Devis" : ajout d'un bouton Enregistrer explicite 
 - `src/components/RecapTable.jsx` — Tableau récapitulatif refondu (structure spec)
 - `src/pages/Login.jsx`, `AdminLayout.jsx`, `admin/*.jsx` (8 panneaux), `Prospect.jsx`, `ProForma.jsx`
 
-## Fonctionnalités livrées (22/04/2026)
-- [x] Login page + garde d'auth sur toutes les routes admin/prospect/proforma
-- [x] **Bouton "Enregistrer" explicite** sur les 7 fiches admin (Client, Contrat, Modules, Tarifs, TVA, Remises, Devises) — double-buffer draft/state, toast de confirmation vert, bouton Annuler
-- [x] Persistance localStorage : données conservées entre navigations et après rafraîchissement (F5)
-- [x] **Récapitulatif restructuré** :
-  - Section Modules : colonnes `Libellé | Qté | PU (€) | Équivalent (TND) | Total`
-  - Sous-ligne `Utilisateurs <Module>` indentée juste sous le 1er module business
-  - Sous-ligne `Caisses supplémentaires` indentée sous le module POS
-  - Section Formation : `Formation Back Office` et `Formation Front Office (Caissiers)` distinctes avec qté `1 × ½ j`
-- [x] **Arborescence totaux** : `TOTAL SERVICES & INSTALLATION` → Installation (forfait) + Formation → Back Office / Front Office → `TOTAL GÉNÉRAL`
-- [x] Wizard Prospect 4 étapes avec stepper visuel (Modules → Configuration → Services → Récapitulatif)
-- [x] Gestion des caisses POS (1ère + additionnelles, visible uniquement si POS actif)
-- [x] Double affichage EUR (principal) + TND (secondaire, taux configurable, défaut 3.4)
-- [x] TVA configurable (19% par défaut) avec simulation HT/TVA/TTC
-- [x] Remises globales % ou montant sur abonnement
-- [x] **Pro Forma imprimable** avec structure conforme + bouton "Imprimer/Télécharger PDF" (déclenche `window.print()`)
-- [x] 6 modules essentiels (GPAO, Négoce, POS, CRM, Comptabilité, BI) avec admin inclus
-- [x] Configuration indépendante des 3 lignes Service & Formation (Install + 2 Formations)
+## Fonctionnalités livrées
 
-## Testing
-- Frontend testing : 18/18 flows critiques OK (iteration_1.json, 100% success rate)
-- Pas de backend → testing_type = frontend only
+### Itération 1 (22/04/2026) — MVP
+- [x] Login + garde d'auth sur toutes les routes
+- [x] Bouton "Enregistrer" explicite sur les 7 fiches admin + toast de confirmation + bouton Annuler
+- [x] Récapitulatif structuré : modules / users / POS avec sous-lignes indentées, Formation Back/Front Office distinctes
+- [x] Arborescence totaux : Installation + Formation → Back/Front Office → Total Général
+- [x] Wizard Prospect 4 étapes avec stepper animé
+- [x] Pro Forma imprimable (window.print → Save as PDF)
+- [x] Double devise EUR/TND (taux configurable)
+- [x] TVA, remises globales, 6 modules essentiels
 
-## Backlog / Améliorations possibles
-- Export PDF natif via `jsPDF` + `html2canvas` (au lieu de `window.print()`)
-- Historique des devis (multi-devis) avec sélecteur de fiche
-- Duplication d'une offre existante
-- Envoi par email (Resend/SendGrid)
-- Authentification multi-utilisateurs avec rôles
-- Export Excel / CSV du récapitulatif
+### Itération 2 (22/04/2026) — Refonte calculs
+- [x] **Remise par ligne** (% OU montant fixe, mutuellement exclusifs) sur :
+   - chaque module business activé
+   - la ligne utilisateurs supplémentaires
+   - chaque instance POS
+- [x] **Multi-enseignes POS** : le module POS est maintenant un tableau d'instances
+   - Chaque instance = 1 enseigne avec nom (ex : "Carrefour Tunis"), nb caisses, remise propre
+   - Back-office POS dédié par enseigne
+   - Formation POS (Front Office) visible si ≥ 1 instance POS
+- [x] **Tableau récapitulatif à 6 colonnes** : `Libellé · Qté · PU(€) · Remise · Équiv.(TND) · Total HT`
+- [x] Sous-lignes avec suffixe d'enseigne : "Caisses supplémentaires — Carrefour Tunis", "Remise POS — Carrefour Sfax"
+- [x] Cumul : remises ligne + remise globale sur abonnement
+- [x] Migration legacy v7 → v8 automatique au premier chargement
+
+### Tests
+- **Itération 1** : 18/18 flows OK (`/app/test_reports/iteration_1.json`)
+- **Itération 2** : 18/18 flows OK (`/app/test_reports/iteration_2.json`)
+
+## Backlog / Améliorations à venir (confirmé par utilisateur)
+- **Historique Multi-devis** : liste des offres par client, sélecteur, recherche (nécessite backend FastAPI + MongoDB)
+- **Duplication d'une offre existante** : créer une nouvelle fiche pré-remplie à partir d'une existante
+- **Export PDF natif** via `jsPDF` + `html2canvas` pour un meilleur contrôle typographique (remplacement de `window.print()`)
+- **Lien de partage sécurisé** : URL publique read-only avec token, consultation et signature en ligne par le prospect (nécessite backend)
+- **Envoi par email du Pro Forma** (intégration Resend ou SendGrid — fournisseur à choisir plus tard)
+
+## Notes techniques importantes
+- Storage key : `cieloo_v8` (migration auto depuis `cieloo_v7`)
+- Remise : `applyRemise(brut, pct, amt)` — montant fixe prioritaire si > 0, sinon %
+- Multi-enseignes POS : chaque instance a un `id` stable (uuid), name, caisses, remisePct, remiseAmt
