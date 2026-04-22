@@ -26,13 +26,25 @@ const makeMod = (price = 30, userPrice = 10) => ({
   userRemiseAmt: 0,
 });
 
-function newPosInstance(name = "", caissesSup = 0, pMain = 30, pSup = 10) {
+function newPosInstance(
+  name = "",
+  caissesSup = 0,
+  pBackOffice = 40,
+  pMain = 40,
+  pSup = 20
+) {
   return {
     id: "pos_" + Math.random().toString(36).slice(2, 9),
     name,
+    // Ligne 1 — Module POS Back-Office (obligatoire)
+    backOfficePrice: pBackOffice,
+    backOfficeRemisePct: 0,
+    backOfficeRemiseAmt: 0,
+    // Ligne 2 — Caisse Principale (obligatoire)
     mainPrice: pMain,
     mainRemisePct: 0,
     mainRemiseAmt: 0,
+    // Ligne 3 — Caisses supplémentaires (optionnelle)
     caissesSup: Math.max(0, caissesSup),
     supPrice: pSup,
     supRemisePct: 0,
@@ -54,8 +66,11 @@ export const DEFAULT_STATE = {
   // Tarifs par défaut (alimentent le pré-remplissage)
   pModule: 30,
   pUser: 10,
-  pCaisse1: 30,
-  pCaisseN: 10,
+  pPosBackOffice: 40,
+  pCaisse1: 40,
+  pCaisseN: 20,
+  // Affichage Pro Forma : "multi" (EUR + TND) ou "mono" (EUR uniquement)
+  displayMode: "multi",
   sf: [
     {
       id: "install",
@@ -109,8 +124,8 @@ export const DEFAULT_STATE = {
   currency: { code: "TND", sym: "TND", taux: 3.4, name: "Dinar Tunisien" },
 };
 
-const STORAGE_KEY = "cieloo_v10";
-const LEGACY_KEYS = ["cieloo_v9", "cieloo_v8", "cieloo_v7"];
+const STORAGE_KEY = "cieloo_v11";
+const LEGACY_KEYS = ["cieloo_v10", "cieloo_v9", "cieloo_v8", "cieloo_v7"];
 
 export function loadState() {
   try {
@@ -140,8 +155,10 @@ function normalize(parsed) {
   s.tva = parsed.tva ?? s.tva;
   s.pModule = parsed.pModule ?? s.pModule;
   s.pUser = parsed.pUser ?? s.pUser;
+  s.pPosBackOffice = parsed.pPosBackOffice ?? s.pPosBackOffice;
   s.pCaisse1 = parsed.pCaisse1 ?? s.pCaisse1;
   s.pCaisseN = parsed.pCaisseN ?? s.pCaisseN;
+  s.displayMode = parsed.displayMode === "mono" ? "mono" : "multi";
   s.rMensPct = parsed.rMensPct ?? 0;
   s.rMensAmt = parsed.rMensAmt ?? 0;
 
@@ -186,6 +203,10 @@ function normalize(parsed) {
     s.posInstances = parsed.posInstances.map((p) => ({
       id: p.id || "pos_" + Math.random().toString(36).slice(2, 9),
       name: p.name || "",
+      backOfficePrice:
+        typeof p.backOfficePrice === "number" ? p.backOfficePrice : s.pPosBackOffice,
+      backOfficeRemisePct: p.backOfficeRemisePct || 0,
+      backOfficeRemiseAmt: p.backOfficeRemiseAmt || 0,
       mainPrice: typeof p.mainPrice === "number" ? p.mainPrice : s.pCaisse1,
       mainRemisePct: p.mainRemisePct ?? p.remisePct ?? 0,
       mainRemiseAmt: p.mainRemiseAmt ?? p.remiseAmt ?? 0,
@@ -202,6 +223,7 @@ function normalize(parsed) {
       newPosInstance(
         "",
         Math.max(0, (parsed.caisses || 1) - 1),
+        s.pPosBackOffice,
         s.pCaisse1,
         s.pCaisseN
       ),
@@ -315,18 +337,31 @@ export function computeTotals(state) {
 
   const posInstances = (state.posInstances || []).map((pos) => {
     const caissesSup = Math.max(0, pos.caissesSup || 0);
+    const backOfficePrice = pos.backOfficePrice ?? state.pPosBackOffice;
     const mainPrice = pos.mainPrice ?? state.pCaisse1;
     const supPrice = pos.supPrice ?? state.pCaisseN;
+
+    const backOfficeBrut = backOfficePrice;
     const mainBrut = mainPrice;
     const supBrut = caissesSup * supPrice;
+
+    const backOfficeRemise = computeRemise(
+      backOfficeBrut,
+      pos.backOfficeRemisePct,
+      pos.backOfficeRemiseAmt
+    );
     const mainRemise = computeRemise(mainBrut, pos.mainRemisePct, pos.mainRemiseAmt);
     const supRemise = computeRemise(supBrut, pos.supRemisePct, pos.supRemiseAmt);
+
+    const backOfficeNet = Math.max(0, backOfficeBrut - backOfficeRemise);
     const mainNet = Math.max(0, mainBrut - mainRemise);
     const supNet = Math.max(0, supBrut - supRemise);
-    const brut = mainBrut + supBrut;
-    const remise = mainRemise + supRemise;
-    const net = mainNet + supNet;
+
+    const brut = backOfficeBrut + mainBrut + supBrut;
+    const remise = backOfficeRemise + mainRemise + supRemise;
+    const net = backOfficeNet + mainNet + supNet;
     const suffix = pos.name ? " — " + pos.name : "";
+
     return {
       id: pos.id,
       name: pos.name,
@@ -335,9 +370,21 @@ export function computeTotals(state) {
       brut,
       remise,
       net,
+      backOfficeRow: {
+        id: pos.id + "-bo",
+        label: "Module POS (Back-Office)" + suffix,
+        qty: 1,
+        pu: backOfficePrice,
+        brut: backOfficeBrut,
+        remise: backOfficeRemise,
+        remisePct: pos.backOfficeRemisePct || 0,
+        remiseAmt: pos.backOfficeRemiseAmt || 0,
+        net: backOfficeNet,
+      },
       mainRow: {
-        id: pos.id,
-        label: "Module POS" + suffix + " — Caisse principale",
+        id: pos.id + "-main",
+        hostId: pos.id,
+        label: "Caisse Principale (Front-Office)" + suffix,
         qty: 1,
         pu: mainPrice,
         brut: mainBrut,

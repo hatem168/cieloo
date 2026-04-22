@@ -8,6 +8,7 @@ export default function ProForma() {
   const { state, totals } = useApp();
   const navigate = useNavigate();
   const { client, contrat, currency } = state;
+  const mono = state.displayMode === "mono";
 
   const dateObj = contrat.date ? new Date(contrat.date) : new Date();
   const validDate = addDays(contrat.date, parseInt(contrat.validite) || 30);
@@ -93,7 +94,8 @@ export default function ProForma() {
             <Row label="N° Offre" value={numero} />
             <Row label="Date" value={dateObj.toLocaleDateString("fr-FR")} />
             <Row label="Validité" value={`Jusqu'au ${validDate.toLocaleDateString("fr-FR")}`} />
-            <Row label="Taux de change" value={`1 € = ${currency.taux} ${currency.sym}`} />
+            {!mono && <Row label="Taux de change" value={`1 € = ${currency.taux} ${currency.sym}`} />}
+            <Row label="Mode d'affichage" value={mono ? "Mono-devise (EUR)" : `Multi-devise (EUR + ${currency.sym})`} />
           </div>
         </div>
 
@@ -109,17 +111,14 @@ export default function ProForma() {
           </div>
 
           <PFTable
-            headers={[
-              "Libellé",
-              "Qté",
-              "PU (€)",
-              "Remise",
-              `Équiv. ${currency.sym}`,
-              "Total HT",
-            ]}
+            headers={
+              mono
+                ? ["Libellé", "Qté", "PU (€)", "Remise", "Total HT"]
+                : ["Libellé", "Qté", "PU (€)", "Remise", `Équiv. ${currency.sym}`, "Total HT"]
+            }
           >
             {buildModuleRows(totals).map((r, i) => (
-              <PFRow key={i} r={r} state={state} />
+              <PFRow key={i} r={r} state={state} mono={mono} />
             ))}
             {totals.globalRemise > 0 && (
               <tr className="bg-emerald-50/40">
@@ -129,9 +128,11 @@ export default function ProForma() {
                 <td className="px-4 py-2 text-sm text-right nums text-emerald-700 font-semibold">
                   −{fmtEUR(totals.globalRemise)}
                 </td>
-                <td className="px-4 py-2 text-xs text-right nums text-emerald-700">
-                  −{fmtTND(totals.globalRemise, state)}
-                </td>
+                {!mono && (
+                  <td className="px-4 py-2 text-xs text-right nums text-emerald-700">
+                    −{fmtTND(totals.globalRemise, state)}
+                  </td>
+                )}
                 <td className="px-4 py-2 text-sm text-right nums font-semibold text-emerald-700">
                   −{fmtEUR(totals.globalRemise)}
                 </td>
@@ -141,9 +142,11 @@ export default function ProForma() {
               <td colSpan={4} className="px-4 py-3 text-sm font-semibold text-slate-900">
                 Sous-total Abonnement HT / mois
               </td>
-              <td className="px-4 py-3 text-xs text-right nums text-slate-500">
-                {fmtTND(totals.mensNet, state)}
-              </td>
+              {!mono && (
+                <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+                  {fmtTND(totals.mensNet, state)}
+                </td>
+              )}
               <td className="px-4 py-3 text-right nums font-bold text-blue-700">
                 {fmtEUR(totals.mensNet)}
               </td>
@@ -154,14 +157,11 @@ export default function ProForma() {
         {/* Formation */}
         <Section title="Services & Installation — Prestations uniques">
           <PFTable
-            headers={[
-              "Libellé",
-              "Qté",
-              "PU (€)",
-              "Remise",
-              `Équiv. ${currency.sym}`,
-              "Total HT",
-            ]}
+            headers={
+              mono
+                ? ["Libellé", "Qté", "PU (€)", "Remise", "Total HT"]
+                : ["Libellé", "Qté", "PU (€)", "Remise", `Équiv. ${currency.sym}`, "Total HT"]
+            }
           >
             {totals.installLine?.visible && (
               <PFRow
@@ -173,6 +173,7 @@ export default function ProForma() {
                   net: totals.installLine.net,
                 }}
                 state={state}
+                mono={mono}
               />
             )}
             {totals.formBO?.visible && (
@@ -185,6 +186,7 @@ export default function ProForma() {
                   net: totals.formBO.net,
                 }}
                 state={state}
+                mono={mono}
               />
             )}
             {totals.formPOS?.visible && (
@@ -197,15 +199,18 @@ export default function ProForma() {
                   net: totals.formPOS.net,
                 }}
                 state={state}
+                mono={mono}
               />
             )}
             <tr className="bg-slate-50">
               <td colSpan={4} className="px-4 py-3 text-sm font-semibold text-slate-900">
                 Sous-total Services &amp; Installation HT
               </td>
-              <td className="px-4 py-3 text-xs text-right nums text-slate-500">
-                {fmtTND(totals.sfNet, state)}
-              </td>
+              {!mono && (
+                <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+                  {fmtTND(totals.sfNet, state)}
+                </td>
+              )}
               <td className="px-4 py-3 text-right nums font-bold text-blue-700">
                 {fmtEUR(totals.sfNet)}
               </td>
@@ -267,7 +272,9 @@ export default function ProForma() {
             <div className="text-right">
               <div className="text-xs text-blue-100">HT</div>
               <div className="font-display font-bold text-3xl nums">{fmtEUR(totals.grandNet)}</div>
-              <div className="text-xs text-blue-100 nums">≈ {fmtTND(totals.grandNet, state)}</div>
+              {!mono && (
+                <div className="text-xs text-blue-100 nums">≈ {fmtTND(totals.grandNet, state)}</div>
+              )}
             </div>
           </div>
 
@@ -356,6 +363,7 @@ function buildModuleRows(totals) {
     if (userSub) rows.push({ ...userSub, kind: "sub" });
   });
   totals.posInstances.forEach((p) => {
+    rows.push({ ...p.backOfficeRow, kind: "module" });
     rows.push({ ...p.mainRow, kind: "module" });
     if (p.subRow) rows.push({ ...p.subRow, kind: "sub" });
   });
@@ -406,7 +414,7 @@ function PFTable({ headers, children }) {
   );
 }
 
-function PFRow({ r, state }) {
+function PFRow({ r, state, mono }) {
   const sub = r.kind === "sub";
   const isRemise = r.kind === "remise" || r.isRemise;
   const puStr = r.pu != null ? fmtEUR(r.pu) : "—";
@@ -436,10 +444,12 @@ function PFRow({ r, state }) {
       >
         {remiseStr}
       </td>
-      <td className="px-4 py-2.5 text-xs text-right nums text-slate-500">
-        {isRemise ? "−" : ""}
-        {equiv}
-      </td>
+      {!mono && (
+        <td className="px-4 py-2.5 text-xs text-right nums text-slate-500">
+          {isRemise ? "−" : ""}
+          {equiv}
+        </td>
+      )}
       <td
         className={`px-4 py-2.5 text-sm text-right nums font-semibold ${
           isRemise ? "text-emerald-700" : "text-slate-900"

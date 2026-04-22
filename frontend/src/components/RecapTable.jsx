@@ -20,6 +20,7 @@ import { fmtEUR, fmtTND } from "@/lib/store";
  */
 export default function RecapTable({ state, totals }) {
   const sym = state.currency.sym;
+  const mono = state.displayMode === "mono";
 
   const rowCell = (r) => {
     const puStr = r.pu != null ? fmtEUR(r.pu) : "—";
@@ -55,10 +56,12 @@ export default function RecapTable({ state, totals }) {
         </td>
         <td className="px-4 py-3 text-sm text-right nums text-slate-700">{puStr}</td>
         <td className="px-4 py-3 text-sm text-right nums">{remStr}</td>
-        <td className="px-4 py-3 text-xs text-right nums text-slate-500">
-          {r.isRemise ? "−" : ""}
-          {equiv}
-        </td>
+        {!mono && (
+          <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+            {r.isRemise ? "−" : ""}
+            {equiv}
+          </td>
+        )}
         <td
           className={`px-4 py-3 text-sm text-right nums font-semibold ${
             r.isRemise ? "text-emerald-700" : "text-slate-900"
@@ -81,6 +84,7 @@ export default function RecapTable({ state, totals }) {
     }
   });
   totals.posInstances.forEach((p) => {
+    modulesRows.push({ key: "p-bo-" + p.id, ...p.backOfficeRow });
     modulesRows.push({ key: "p-main-" + p.id, ...p.mainRow });
     if (p.subRow) modulesRows.push({ key: "p-sub-" + p.id, sub: true, ...p.subRow });
   });
@@ -119,14 +123,14 @@ export default function RecapTable({ state, totals }) {
             <Th className="text-center w-20">Qté</Th>
             <Th className="text-right w-24">PU (€)</Th>
             <Th className="text-right w-28">Remise</Th>
-            <Th className="text-right w-32">Équiv. ({sym})</Th>
+            {!mono && <Th className="text-right w-32">Équiv. ({sym})</Th>}
             <Th className="text-right w-32">Total HT</Th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          <SectionRow colSpan={6}>Modules — Abonnement mensuel HT</SectionRow>
+          <SectionRow colSpan={mono ? 5 : 6}>Modules — Abonnement mensuel HT</SectionRow>
           {modulesRows.length === 0 && (
-            <EmptyRow colSpan={6}>Aucun module sélectionné</EmptyRow>
+            <EmptyRow colSpan={mono ? 5 : 6}>Aucun module sélectionné</EmptyRow>
           )}
           {modulesRows.map(rowCell)}
 
@@ -138,9 +142,11 @@ export default function RecapTable({ state, totals }) {
               <td className="px-4 py-2.5 text-sm text-right nums text-emerald-700 font-semibold">
                 −{fmtEUR(totals.globalRemise)}
               </td>
-              <td className="px-4 py-2.5 text-xs text-right nums text-emerald-700">
-                −{fmtTND(totals.globalRemise, state)}
-              </td>
+              {!mono && (
+                <td className="px-4 py-2.5 text-xs text-right nums text-emerald-700">
+                  −{fmtTND(totals.globalRemise, state)}
+                </td>
+              )}
               <td className="px-4 py-2.5 text-sm text-right nums font-semibold text-emerald-700">
                 −{fmtEUR(totals.globalRemise)}
               </td>
@@ -151,9 +157,11 @@ export default function RecapTable({ state, totals }) {
             <td className="px-4 py-3 text-sm font-semibold text-slate-900" colSpan={4}>
               Sous-total Abonnement mensuel HT
             </td>
-            <td className="px-4 py-3 text-xs text-right nums text-slate-500">
-              {fmtTND(totals.mensNet, state)}
-            </td>
+            {!mono && (
+              <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+                {fmtTND(totals.mensNet, state)}
+              </td>
+            )}
             <td className="px-4 py-3 text-right nums font-bold text-blue-700">
               {fmtEUR(totals.mensNet)}
               <span className="text-xs text-slate-500 font-normal"> / mois</span>
@@ -161,16 +169,16 @@ export default function RecapTable({ state, totals }) {
           </tr>
 
           {/* Formation */}
-          <SectionRow colSpan={6}>Formation — Prestations uniques</SectionRow>
+          <SectionRow colSpan={mono ? 5 : 6}>Formation — Prestations uniques</SectionRow>
           {formationRows.length === 0 && (
-            <EmptyRow colSpan={6}>Aucune formation activée</EmptyRow>
+            <EmptyRow colSpan={mono ? 5 : 6}>Aucune formation activée</EmptyRow>
           )}
           {formationRows.map((r) => rowCell({ ...r, key: r.key }))}
         </tbody>
 
         <tfoot className="bg-slate-50">
           <tr>
-            <td colSpan={6} className="px-4 py-4">
+            <td colSpan={mono ? 5 : 6} className="px-4 py-4">
               <TotalsTree state={state} totals={totals} installation={installation} />
             </td>
           </tr>
@@ -214,6 +222,7 @@ function EmptyRow({ children, colSpan }) {
 }
 
 function TotalsTree({ state, totals, installation }) {
+  const mono = state.displayMode === "mono";
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5" data-testid="totals-tree">
       <div className="font-display text-sm font-semibold text-slate-900 mb-3 tracking-tight">
@@ -225,14 +234,18 @@ function TotalsTree({ state, totals, installation }) {
           <span className="flex-1">Installation</span>
           <span className="text-slate-500 text-xs">Forfait :</span>
           <span className="font-semibold text-slate-900">{fmtEUR(installation?.net || 0)}</span>
-          <span className="text-slate-400 text-xs">({fmtTND(installation?.net || 0, state)})</span>
+          {!mono && (
+            <span className="text-slate-400 text-xs">({fmtTND(installation?.net || 0, state)})</span>
+          )}
         </li>
         <li>
           <div className="flex items-center gap-2">
             <span className="text-slate-400">└──</span>
             <span className="flex-1">Formation</span>
             <span className="font-semibold text-slate-900">{fmtEUR(totals.formationTotal)}</span>
-            <span className="text-slate-400 text-xs">({fmtTND(totals.formationTotal, state)})</span>
+            {!mono && (
+              <span className="text-slate-400 text-xs">({fmtTND(totals.formationTotal, state)})</span>
+            )}
           </div>
           <ul className="ml-6 mt-1 space-y-1">
             {totals.formBO?.visible && (
@@ -240,7 +253,9 @@ function TotalsTree({ state, totals, installation }) {
                 <span className="text-slate-400">├──</span>
                 <span className="flex-1 text-slate-600">Back Office</span>
                 <span className="font-semibold text-slate-900">{fmtEUR(totals.formBONet)}</span>
-                <span className="text-slate-400 text-xs">({fmtTND(totals.formBONet, state)})</span>
+                {!mono && (
+                  <span className="text-slate-400 text-xs">({fmtTND(totals.formBONet, state)})</span>
+                )}
               </li>
             )}
             {totals.formPOS?.visible && (
@@ -248,7 +263,9 @@ function TotalsTree({ state, totals, installation }) {
                 <span className="text-slate-400">└──</span>
                 <span className="flex-1 text-slate-600">Front Office</span>
                 <span className="font-semibold text-slate-900">{fmtEUR(totals.formPOSNet)}</span>
-                <span className="text-slate-400 text-xs">({fmtTND(totals.formPOSNet, state)})</span>
+                {!mono && (
+                  <span className="text-slate-400 text-xs">({fmtTND(totals.formPOSNet, state)})</span>
+                )}
               </li>
             )}
           </ul>
@@ -264,7 +281,9 @@ function TotalsTree({ state, totals, installation }) {
         </div>
         <div className="text-right">
           <div className="font-display text-2xl font-bold nums">{fmtEUR(totals.grandNet)}</div>
-          <div className="text-xs text-blue-100 nums mt-0.5">≈ {fmtTND(totals.grandNet, state)}</div>
+          {!mono && (
+            <div className="text-xs text-blue-100 nums mt-0.5">≈ {fmtTND(totals.grandNet, state)}</div>
+          )}
         </div>
       </div>
 

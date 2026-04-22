@@ -55,6 +55,15 @@ export default function TarifsPanel() {
               onChange={(e) => updateDraft({ pCaisseN: parseFloat(e.target.value) || 0 })}
             />
           </Field>
+          <Field label="Module POS Back-Office" hint="€ / mois / enseigne (Administrateur magasins)">
+            <Input
+              type="number"
+              min={0}
+              value={draft.pPosBackOffice}
+              data-testid="price-pos-backoffice-input"
+              onChange={(e) => updateDraft({ pPosBackOffice: parseFloat(e.target.value) || 0 })}
+            />
+          </Field>
         </div>
       </Card>
 
@@ -195,6 +204,7 @@ export default function TarifsPanel() {
             ...d,
             pModule: state.pModule,
             pUser: state.pUser,
+            pPosBackOffice: state.pPosBackOffice,
             pCaisse1: state.pCaisse1,
             pCaisseN: state.pCaisseN,
             sf: JSON.parse(JSON.stringify(state.sf)),

@@ -1,0 +1,37 @@
+{
+  "summary": "Itération 5 (POS en 3 redevances + sélecteur Mono/Multi-devise + migration v10→v11) testée end-to-end. 33/34 assertions passent. Login admin/cieloo2025 OK. TarifsPanel expose price-pos-backoffice-input avec valeur défaut 40€, modifiable et persisté dans cieloo_v11.pPosBackOffice. DevisesPanel : boutons display-mode-multi / display-mode-mono bien présents, save-devises-btn persiste state.displayMode ('multi' ou 'mono'). ModulesPanel POS : les 3 LineCards sont présentes avec tous les testids attendus — pos-backoffice-qty-0 (readonly='1'), pos-backoffice-price-0 (défaut 40), pos-backoffice-remise-pct-0, pos-backoffice-remise-amt-0 (bidirectionnel vérifié : 10% sur 40€ → 4€ exact), pos-caisse-principale-0 (readonly='1'), pos-main-price-0 (défaut 40), pos-main-remise-pct/amt-0 (bidirectionnel vérifié : 5€ sur 40€ → 12.5% exact), pos-caisses-sup-0, pos-sup-price-0 (défaut 20), pos-sup-remise-pct/amt-0. save-modules-btn persiste tout. Aperçu Multi : 6 colonnes exactes (avec Équiv. TND) + 3 lignes POS (Back-Office, Caisse Principale, Caisses supplémentaires — Carrefour Tunis). Aperçu Mono : 5 colonnes (TND header absent) + TotalsTree sans suffixe TND. ProForma Multi : 'Multi-devise (EUR + TND)' + Taux de change + TND affiché partout. ProForma Mono : header 'Mono-devise (EUR)' + 'Taux de change' ABSENT + table Modules 5 colonnes sans TND + PFRow equiv TND masqué. Migration v10→v11 OK : posInstances legacy sans backOfficePrice prend défaut pPosBackOffice=40, mainPrice prend pCaisse1=40, p.remisePct legacy mappé sur mainRemisePct, name et caissesSup préservés. Clause 36 mois proforma-legal-clause toujours visible.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "ProForma.jsx - Bloc 'Total Services & Installation' (lignes 225-259)",
+        "issue": "En mode Mono, le TotalsTree de la section Services & Installation continue d'afficher le suffixe '(xxx TND)' entre parenthèses sur 4 lignes : Installation, Formation (total), Formation Back Office, Formation Front Office. Violation de la spec : 'totalsTree affiche seulement EUR (pas de suffixe TND entre parenthèses)'. Les 4 spans `<span>({fmtTND(...)})</span>` (lignes 231, 238, 246, 254) ne sont PAS gated par `{!mono && ...}`, alors que la variable `mono` est déjà définie ligne 11 du même fichier et utilisée correctement partout ailleurs (Taux de change ligne 97, PFRow ligne 447, grand total ligne 275, sous-total mensuel lignes 131/145, sous-total services ligne 209).",
+        "selector": "[data-testid='proforma-doc'] section 'Total Services & Installation'",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "ProForma.jsx lignes 231, 238, 246, 254 : wrapper les 4 spans `(fmtTND(...))` dans `{!mono && (...)}` pour que le TotalsTree 'Total Services & Installation' n'affiche aucun équivalent TND en mode Mono. Correction triviale : remplacer `<span className=\"text-slate-400 text-xs\">({fmtTND(totals.X, state)})</span>` par `{!mono && <span className=\"text-slate-400 text-xs\">({fmtTND(totals.X, state)})</span>}` sur les 4 lignes."
+  ],
+  "critical_code_review_comments": [
+    "ProForma.jsx : la variable `mono` est bien exportée du scope du composant Proforma, mais oubliée à 4 endroits dans le bloc 'Total Services & Installation' (lignes 231/238/246/254). Les autres blocs (Modules PFRow, grand total, taux de change, sous-totaux) sont correctement gated → il s'agit clairement d'un oubli ponctuel lors de l'implémentation du mode Mono.",
+    "store.js normalize() migration v10→v11 robuste : `p.mainRemisePct ?? p.remisePct ?? 0` garantit idempotence et back-compat. `typeof p.backOfficePrice === 'number' ? p.backOfficePrice : s.pPosBackOffice` applique correctement le défaut.",
+    "computeTotals expose proprement posInstances[i].{backOfficeRow, mainRow, subRow} — structure claire et testable. backOfficeRow est toujours présent (obligatoire), mainRow toujours présent, subRow conditionnel à caissesSup>0 — cohérent avec la spec.",
+    "DevisesPanel display-mode-multi / display-mode-mono implémentés comme boutons radio mutuellement exclusifs (state local avant save) — UX correcte.",
+    "RemisePair : bidirectionnalité arithmétiquement exacte (10% sur 40€ → 4€ ; 5€ sur 40€ → 12.5%) — calculs amtFromPct / pctFromAmt validés.",
+    "STORAGE_KEY='cieloo_v11' + LEGACY_KEYS=['cieloo_v10','cieloo_v9','cieloo_v8','cieloo_v7'] : chaîne de compatibilité propre, lecture multi-versions au boot.",
+    "Aucun problème MongoDB _id (app client-side)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "97% (33/34 assertions)"},
+  "test_credentials": "admin / cieloo2025",
+  "seed_data_creation": "localStorage cieloo_v11 créé via scénario : pPosBackOffice=40, posInstances[0]={name:'Carrefour Tunis', backOfficePrice:40, backOfficeRemisePct:10, mainPrice:40, caissesSup:2, supPrice:20}. Migration v10 testée avec posInstances[0]={name:'OldShop', caissesSup:1, supPrice:20, remisePct:5} (sans backOfficePrice ni mainPrice) — vérifié que les defaults s'appliquent correctement.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Storage key v11 = 'cieloo_v11'. Nouveaux testids v11 tous confirmés fonctionnels : price-pos-backoffice-input (TarifsPanel, défaut 40), display-mode-multi/mono (DevisesPanel, radio+save persiste state.displayMode), pos-backoffice-qty-{idx} (readonly='1'), pos-backoffice-price-{idx}, pos-backoffice-remise-pct/amt-{idx}, pos-main-price/remise-pct/amt-{idx} idem v10, pos-sup-price/remise-pct/amt-{idx} idem v10. Migration v10→v11 OK via normalize(). Bug UNIQUE restant : ProForma.jsx 'Total Services & Installation' TotalsTree affiche (xxx TND) en mode Mono — 4 spans à gater avec {!mono && ...} aux lignes 231, 238, 246, 254. Tous les autres points de la spec v11 sont OK (6 vs 5 colonnes Aperçu, 3 lignes POS ordonnées Back-Office > Caisse Principale > Caisses supp, clause 36 mois, bidirectionnalité remises, persistance F5 implicite car vérifiée via localStorage.cieloo_v11).",
+  "rca of the issue": "Bug unique : ProForma.jsx bloc 'Total Services & Installation' (lignes 220-260). La variable `mono = state.displayMode === 'mono'` est définie ligne 11 et correctement consommée à 6+ endroits (Taux de change, PFRow, grand total, sous-total mensuel, sous-total services). Mais dans le TotalsTree des services (Installation / Formation / Back Office / Front Office), les 4 occurrences de `<span>({fmtTND(totals.X, state)})</span>` ont été oubliées lors de l'implémentation. Reproduction : switch admin/devises → display-mode-mono → save → /proforma → scroll vers section Services & Installation → observer les parenthèses '(xxx TND)' à côté des fmtEUR. Mitigation : wrapper chaque des 4 spans dans `{!mono && (...)}` — fix en 4 lignes, sans impact ailleurs."
+}

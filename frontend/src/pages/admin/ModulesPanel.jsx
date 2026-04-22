@@ -42,7 +42,7 @@ export default function ModulesPanel() {
       ...d,
       posInstances: [
         ...d.posInstances,
-        createPosInstance("", 0, d.pCaisse1, d.pCaisseN),
+        createPosInstance("", 0, d.pPosBackOffice, d.pCaisse1, d.pCaisseN),
       ],
     }));
   const removePos = (id) =>
@@ -211,15 +211,22 @@ export default function ModulesPanel() {
           ) : (
             <div className="space-y-3">
               {draft.posInstances.map((pos, idx) => {
+                const backOfficePrice = pos.backOfficePrice ?? draft.pPosBackOffice;
                 const mainPrice = pos.mainPrice ?? draft.pCaisse1;
                 const supPrice = pos.supPrice ?? draft.pCaisseN;
+                const backOfficeRem = computeRemise(
+                  backOfficePrice,
+                  pos.backOfficeRemisePct,
+                  pos.backOfficeRemiseAmt
+                );
+                const backOfficeNet = Math.max(0, backOfficePrice - backOfficeRem);
                 const mainRem = computeRemise(mainPrice, pos.mainRemisePct, pos.mainRemiseAmt);
                 const mainNet = Math.max(0, mainPrice - mainRem);
                 const caissesSup = Math.max(0, pos.caissesSup || 0);
                 const supBrut = caissesSup * supPrice;
                 const supRem = computeRemise(supBrut, pos.supRemisePct, pos.supRemiseAmt);
                 const supNet = Math.max(0, supBrut - supRem);
-                const posTotal = mainNet + supNet;
+                const posTotal = backOfficeNet + mainNet + supNet;
                 return (
                   <div
                     key={pos.id}
@@ -258,10 +265,55 @@ export default function ModulesPanel() {
                         />
                       </label>
 
-                      {/* LIGNE — Caisse Principale */}
+                      {/* LIGNE 1 — Module POS Back-Office */}
                       <LineCard
-                        label="Caisse Principale"
-                        badge="Qté verrouillée · 1 administrateur POS inclus"
+                        label="Module POS (Back-Office)"
+                        badge="Obligatoire · Administrateur des magasins inclus"
+                        badgeTone="emerald"
+                      >
+                        <LineGrid>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-slate-600 uppercase tracking-wide mb-1 flex items-center gap-1">
+                              <Lock size={10} /> Qté (fixe)
+                            </label>
+                            <input
+                              value="1"
+                              readOnly
+                              disabled
+                              data-testid={`pos-backoffice-qty-${idx}`}
+                              className="block w-full rounded-lg border border-slate-200 bg-slate-100 text-slate-500 px-3 py-2 text-sm cursor-not-allowed nums"
+                            />
+                          </div>
+                          <PriceField
+                            label="PU forcé (€)"
+                            defaultLabel={`Défaut : ${draft.pPosBackOffice} €`}
+                            value={backOfficePrice}
+                            testid={`pos-backoffice-price-${idx}`}
+                            onChange={(v) => patchPos(pos.id, { backOfficePrice: v })}
+                          />
+                          <div>
+                            <RemisePair
+                              brut={backOfficePrice}
+                              pct={pos.backOfficeRemisePct}
+                              amt={pos.backOfficeRemiseAmt}
+                              testidPct={`pos-backoffice-remise-pct-${idx}`}
+                              testidAmt={`pos-backoffice-remise-amt-${idx}`}
+                              onChange={({ pct, amt }) =>
+                                patchPos(pos.id, {
+                                  backOfficeRemisePct: pct,
+                                  backOfficeRemiseAmt: amt,
+                                })
+                              }
+                            />
+                          </div>
+                          <NetBadge label="Net Back-Office" value={backOfficeNet} />
+                        </LineGrid>
+                      </LineCard>
+
+                      {/* LIGNE 2 — Caisse Principale */}
+                      <LineCard
+                        label="Caisse Principale (Front-Office)"
+                        badge="Obligatoire · Licence 1er point de vente"
                         badgeTone="emerald"
                       >
                         <LineGrid>
@@ -300,8 +352,8 @@ export default function ModulesPanel() {
                         </LineGrid>
                       </LineCard>
 
-                      {/* LIGNE — Caisses supp */}
-                      <LineCard label="Caisses supplémentaires" tone="slate">
+                      {/* LIGNE 3 — Caisses supp */}
+                      <LineCard label="Caisses supplémentaires (optionnelle)" tone="slate">
                         <LineGrid>
                           <div>
                             <label className="block text-[10px] font-semibold text-slate-600 uppercase tracking-wide mb-1">

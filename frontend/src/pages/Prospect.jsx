@@ -293,8 +293,10 @@ export default function Prospect() {
                 <div className="space-y-2">
                   {draft.posInstances.map((pos, idx) => {
                     const total = 1 + (pos.caissesSup || 0);
-                    const brut =
-                      draft.pCaisse1 + Math.max(0, pos.caissesSup || 0) * draft.pCaisseN;
+                    const boPrice = pos.backOfficePrice ?? draft.pPosBackOffice;
+                    const mainPrice = pos.mainPrice ?? draft.pCaisse1;
+                    const supPrice = pos.supPrice ?? draft.pCaisseN;
+                    const brut = boPrice + mainPrice + (pos.caissesSup || 0) * supPrice;
                     return (
                       <div
                         key={pos.id}
@@ -317,18 +319,26 @@ export default function Prospect() {
                             <Trash2 size={16} />
                           </button>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                          <div>
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5 flex items-center gap-1.5">
+                              <Lock size={10} /> Back-Office
+                            </div>
+                            <div className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 nums">
+                              1 · {boPrice} €
+                            </div>
+                          </div>
                           <div>
                             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5 flex items-center gap-1.5">
                               <Lock size={10} /> Caisse principale
                             </div>
                             <div className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 nums">
-                              1 caisse · {draft.pCaisse1} €
+                              1 · {mainPrice} €
                             </div>
                           </div>
                           <div>
                             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">
-                              Caisses supp.
+                              Caisses supp. ({supPrice} €)
                             </div>
                             <Stepper
                               value={pos.caissesSup || 0}

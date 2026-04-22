@@ -70,13 +70,94 @@ export default function DevisesPanel() {
         </div>
       </Card>
 
+      <div className="mt-6">
+        <Card
+          title="Affichage du Pro Forma"
+          subtitle="Choisissez le mode d'affichage des montants sur l'offre imprimée"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => updateDraft({ displayMode: "multi" })}
+              data-testid="display-mode-multi"
+              className={`text-left rounded-xl border-2 p-5 transition-all ${
+                draft.displayMode === "multi"
+                  ? "border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/15"
+                  : "border-slate-200 bg-white hover:border-blue-300"
+              }`}
+            >
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <div className="font-display font-semibold text-slate-900 text-sm">
+                    Multi-devise
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">EUR + équivalent {c.sym}</div>
+                </div>
+                <div
+                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                    draft.displayMode === "multi"
+                      ? "border-blue-600 bg-blue-600"
+                      : "border-slate-300"
+                  }`}
+                >
+                  {draft.displayMode === "multi" && (
+                    <div className="w-2 h-2 rounded-full bg-white" />
+                  )}
+                </div>
+              </div>
+              <div className="text-xs text-slate-600 nums mt-2">
+                Exemple : 100 € (340 {c.sym})
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateDraft({ displayMode: "mono" })}
+              data-testid="display-mode-mono"
+              className={`text-left rounded-xl border-2 p-5 transition-all ${
+                draft.displayMode === "mono"
+                  ? "border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/15"
+                  : "border-slate-200 bg-white hover:border-blue-300"
+              }`}
+            >
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <div className="font-display font-semibold text-slate-900 text-sm">
+                    Mono-devise
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">EUR uniquement</div>
+                </div>
+                <div
+                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                    draft.displayMode === "mono"
+                      ? "border-blue-600 bg-blue-600"
+                      : "border-slate-300"
+                  }`}
+                >
+                  {draft.displayMode === "mono" && (
+                    <div className="w-2 h-2 rounded-full bg-white" />
+                  )}
+                </div>
+              </div>
+              <div className="text-xs text-slate-600 nums mt-2">Exemple : 100 €</div>
+            </button>
+          </div>
+        </Card>
+      </div>
+
       <SaveBar
         testid="save-devises"
         onSave={() => {
           commitDraft();
           toast.show();
         }}
-        onCancel={() => updateDraft((d) => ({ ...d, currency: { ...state.currency } }))}
+        onCancel={() =>
+          updateDraft((d) => ({
+            ...d,
+            currency: { ...state.currency },
+            displayMode: state.displayMode,
+          }))
+        }
       />
       <SavedToast show={toast.visible} />
     </div>
