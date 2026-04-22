@@ -1,8 +1,11 @@
-// CielOo — data model, persistence & calculations (v9)
-// Changements v9:
-// - modules[id] = { active, price (ajustable), extraUsers (par module), remisePct, remiseAmt }
-// - posInstances[i] = { id, name, caissesSup (supplémentaires uniquement), remisePct, remiseAmt }
-// - plus de state.users global (users dispatché par module)
+// CielOo — data model, persistence & calculations (v10)
+// Nouveautés v10:
+// - Prix forçable & remise PAR LIGNE (module, users, POS main, POS sup)
+// - modules[id].userPrice / userRemisePct / userRemiseAmt
+// - posInstances[i].mainPrice / mainRemisePct / mainRemiseAmt
+// - posInstances[i].supPrice / supRemisePct / supRemiseAmt
+// - contrat.observations (zone texte libre)
+// - Clause 36 mois sur proforma (texte en dur)
 
 export const MODULES_DEF = [
   { id: "gpao", name: "GPAO", desc: "Gestion de production assistée" },
@@ -12,36 +15,43 @@ export const MODULES_DEF = [
   { id: "bi", name: "Business Intelligence", desc: "KPI, tableaux de bord" },
 ];
 
-const makeMod = (price = 30) => ({
+const makeMod = (price = 30, userPrice = 10) => ({
   active: false,
   price,
-  extraUsers: 0,
   remisePct: 0,
   remiseAmt: 0,
+  extraUsers: 0,
+  userPrice,
+  userRemisePct: 0,
+  userRemiseAmt: 0,
 });
 
-function newPosInstance(name = "", caissesSup = 0) {
+function newPosInstance(name = "", caissesSup = 0, pMain = 30, pSup = 10) {
   return {
     id: "pos_" + Math.random().toString(36).slice(2, 9),
     name,
+    mainPrice: pMain,
+    mainRemisePct: 0,
+    mainRemiseAmt: 0,
     caissesSup: Math.max(0, caissesSup),
-    remisePct: 0,
-    remiseAmt: 0,
+    supPrice: pSup,
+    supRemisePct: 0,
+    supRemiseAmt: 0,
   };
 }
 
 export const DEFAULT_STATE = {
   client: { raison: "", enseigne: "", adresse: "", tel: "", email: "" },
-  contrat: { nom: "", numero: "", date: "", validite: 30 },
+  contrat: { nom: "", numero: "", date: "", validite: 30, observations: "" },
   modules: {
-    gpao: makeMod(30),
-    negoce: makeMod(30),
-    crm: makeMod(30),
-    compta: makeMod(30),
-    bi: makeMod(30),
+    gpao: makeMod(),
+    negoce: makeMod(),
+    crm: makeMod(),
+    compta: makeMod(),
+    bi: makeMod(),
   },
   posInstances: [newPosInstance("", 0)],
-  // Prix par défaut (servent à pré-remplir les nouvelles lignes)
+  // Tarifs par défaut (alimentent le pré-remplissage)
   pModule: 30,
   pUser: 10,
   pCaisse1: 30,
@@ -99,20 +109,21 @@ export const DEFAULT_STATE = {
   currency: { code: "TND", sym: "TND", taux: 3.4, name: "Dinar Tunisien" },
 };
 
-const STORAGE_KEY = "cieloo_v9";
+const STORAGE_KEY = "cieloo_v10";
+const LEGACY_KEYS = ["cieloo_v9", "cieloo_v8", "cieloo_v7"];
 
 export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return normalize(JSON.parse(raw));
-    // Migration depuis v8 / v7 si présent
-    const prev = localStorage.getItem("cieloo_v8") || localStorage.getItem("cieloo_v7");
-    if (prev) {
-      try {
-        const next = normalize(JSON.parse(prev));
-        return next;
-      } catch (e) {
-        /* ignore */
+    for (const k of LEGACY_KEYS) {
+      const legacy = localStorage.getItem(k);
+      if (legacy) {
+        try {
+          return normalize(JSON.parse(legacy));
+        } catch (e) {
+          /* ignore */
+        }
       }
     }
     return deepClone(DEFAULT_STATE);
@@ -134,39 +145,40 @@ function normalize(parsed) {
   s.rMensPct = parsed.rMensPct ?? 0;
   s.rMensAmt = parsed.rMensAmt ?? 0;
 
-  // Modules — tolerant à v7 (bool), v8 ({active, remisePct, remiseAmt}), v9 (+ price + extraUsers)
+  // Modules
   if (parsed.modules) {
     ["gpao", "negoce", "crm", "compta", "bi"].forEach((k) => {
       const src = parsed.modules[k];
-      if (src === undefined || src === null) return;
+      if (src == null) return;
       if (typeof src === "boolean") {
-        s.modules[k] = makeMod(s.pModule);
+        s.modules[k] = makeMod(s.pModule, s.pUser);
         s.modules[k].active = src;
       } else {
         s.modules[k] = {
           active: !!src.active,
           price: typeof src.price === "number" ? src.price : s.pModule,
-          extraUsers: Math.max(0, src.extraUsers || 0),
           remisePct: src.remisePct || 0,
           remiseAmt: src.remiseAmt || 0,
+          extraUsers: Math.max(0, src.extraUsers || 0),
+          userPrice: typeof src.userPrice === "number" ? src.userPrice : s.pUser,
+          userRemisePct: src.userRemisePct || 0,
+          userRemiseAmt: src.userRemiseAmt || 0,
         };
       }
     });
   }
-
-  // v7/v8 global `users` → distribué au 1er module actif (fallback)
-  if (parsed.users && typeof parsed.users === "object" && parsed.users.count > 0) {
-    const firstActive = ["negoce", "gpao", "crm", "compta", "bi"].find(
-      (k) => s.modules[k]?.active
-    );
-    if (firstActive && s.modules[firstActive].extraUsers === 0) {
-      s.modules[firstActive].extraUsers = parsed.users.count;
+  // v7/v8 users global
+  if (parsed.users) {
+    const count =
+      typeof parsed.users === "number" ? parsed.users : parsed.users.count || 0;
+    if (count > 0) {
+      const firstActive = ["negoce", "gpao", "crm", "compta", "bi"].find(
+        (k) => s.modules[k]?.active
+      );
+      if (firstActive && s.modules[firstActive].extraUsers === 0) {
+        s.modules[firstActive].extraUsers = count;
+      }
     }
-  } else if (typeof parsed.users === "number" && parsed.users > 0) {
-    const firstActive = ["negoce", "gpao", "crm", "compta", "bi"].find(
-      (k) => s.modules[k]?.active
-    );
-    if (firstActive) s.modules[firstActive].extraUsers = parsed.users;
   }
 
   // POS instances
@@ -174,16 +186,26 @@ function normalize(parsed) {
     s.posInstances = parsed.posInstances.map((p) => ({
       id: p.id || "pos_" + Math.random().toString(36).slice(2, 9),
       name: p.name || "",
+      mainPrice: typeof p.mainPrice === "number" ? p.mainPrice : s.pCaisse1,
+      mainRemisePct: p.mainRemisePct ?? p.remisePct ?? 0,
+      mainRemiseAmt: p.mainRemiseAmt ?? p.remiseAmt ?? 0,
       caissesSup:
         p.caissesSup !== undefined
           ? Math.max(0, p.caissesSup | 0)
           : Math.max(0, (p.caisses || 1) - 1),
-      remisePct: p.remisePct || 0,
-      remiseAmt: p.remiseAmt || 0,
+      supPrice: typeof p.supPrice === "number" ? p.supPrice : s.pCaisseN,
+      supRemisePct: p.supRemisePct || 0,
+      supRemiseAmt: p.supRemiseAmt || 0,
     }));
   } else if (parsed.modules?.pos === true) {
-    // v7 legacy
-    s.posInstances = [newPosInstance("", Math.max(0, (parsed.caisses || 1) - 1))];
+    s.posInstances = [
+      newPosInstance(
+        "",
+        Math.max(0, (parsed.caisses || 1) - 1),
+        s.pCaisse1,
+        s.pCaisseN
+      ),
+    ];
   }
 
   if (Array.isArray(parsed.sf) && parsed.sf.length === 3) {
@@ -204,8 +226,8 @@ function deepClone(o) {
   return JSON.parse(JSON.stringify(o));
 }
 
-export function createPosInstance(name = "", caissesSup = 0) {
-  return newPosInstance(name, caissesSup);
+export function createPosInstance(name = "", caissesSup = 0, pMain = 30, pSup = 10) {
+  return newPosInstance(name, caissesSup, pMain, pSup);
 }
 
 // ---------- Formatting ----------
@@ -215,7 +237,6 @@ export function fmtEUR(n) {
     v.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " €"
   );
 }
-
 export function fmtTND(n, state) {
   const taux = state?.currency?.taux || 3.4;
   const sym = state?.currency?.sym || "TND";
@@ -224,16 +245,26 @@ export function fmtTND(n, state) {
     v.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " " + sym
   );
 }
-
 export function fmtNumber(n, decimals = 2) {
   const v = Number.isFinite(+n) ? +n : 0;
   return v.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: decimals });
 }
 
-function applyRemise(brut, remisePct, remiseAmt) {
+// ---------- Remise helpers ----------
+export function computeRemise(brut, remisePct, remiseAmt) {
   if (brut <= 0) return 0;
   if (remiseAmt > 0) return Math.min(remiseAmt, brut);
   return (brut * (remisePct || 0)) / 100;
+}
+
+// Bidirectionnel : % → € et € → %
+export function pctFromAmt(amt, brut) {
+  if (!brut) return 0;
+  return Math.max(0, Math.min(100, (amt / brut) * 100));
+}
+export function amtFromPct(pct, brut) {
+  if (!brut) return 0;
+  return Math.max(0, Math.min(brut, (brut * pct) / 100));
 }
 
 // ---------- Calculations ----------
@@ -248,7 +279,7 @@ export function computeTotals(state) {
     if (!mod || !mod.active) return;
     const price = mod.price ?? state.pModule;
     const brut = price;
-    const remise = applyRemise(brut, mod.remisePct, mod.remiseAmt);
+    const remise = computeRemise(brut, mod.remisePct, mod.remiseAmt);
     const net = Math.max(0, brut - remise);
     moduleRows.push({
       id: m.id,
@@ -257,49 +288,63 @@ export function computeTotals(state) {
       pu: price,
       brut,
       remise,
+      remisePct: mod.remisePct || 0,
+      remiseAmt: mod.remiseAmt || 0,
       net,
       includedUsers: 1,
       extraUsers: Math.max(0, mod.extraUsers || 0),
     });
     const extra = Math.max(0, mod.extraUsers || 0);
     if (extra > 0) {
-      const uBrut = extra * state.pUser;
+      const uPrice = mod.userPrice ?? state.pUser;
+      const uBrut = extra * uPrice;
+      const uRemise = computeRemise(uBrut, mod.userRemisePct, mod.userRemiseAmt);
       moduleUserSubRows.push({
         hostId: m.id,
         label: "Utilisateurs supp. — " + m.name,
         qty: extra,
-        pu: state.pUser,
+        pu: uPrice,
         brut: uBrut,
-        remise: 0,
-        net: uBrut,
+        remise: uRemise,
+        remisePct: mod.userRemisePct || 0,
+        remiseAmt: mod.userRemiseAmt || 0,
+        net: Math.max(0, uBrut - uRemise),
       });
     }
   });
 
   const posInstances = (state.posInstances || []).map((pos) => {
     const caissesSup = Math.max(0, pos.caissesSup || 0);
-    const mainBrut = state.pCaisse1;
-    const extraBrut = caissesSup * state.pCaisseN;
-    const brut = mainBrut + extraBrut;
-    const remise = applyRemise(brut, pos.remisePct, pos.remiseAmt);
-    const net = Math.max(0, brut - remise);
+    const mainPrice = pos.mainPrice ?? state.pCaisse1;
+    const supPrice = pos.supPrice ?? state.pCaisseN;
+    const mainBrut = mainPrice;
+    const supBrut = caissesSup * supPrice;
+    const mainRemise = computeRemise(mainBrut, pos.mainRemisePct, pos.mainRemiseAmt);
+    const supRemise = computeRemise(supBrut, pos.supRemisePct, pos.supRemiseAmt);
+    const mainNet = Math.max(0, mainBrut - mainRemise);
+    const supNet = Math.max(0, supBrut - supRemise);
+    const brut = mainBrut + supBrut;
+    const remise = mainRemise + supRemise;
+    const net = mainNet + supNet;
     const suffix = pos.name ? " — " + pos.name : "";
     return {
       id: pos.id,
       name: pos.name,
       caissesSup,
       caissesTotal: 1 + caissesSup,
-      remise,
       brut,
+      remise,
       net,
       mainRow: {
         id: pos.id,
         label: "Module POS" + suffix + " — Caisse principale",
         qty: 1,
-        pu: state.pCaisse1,
+        pu: mainPrice,
         brut: mainBrut,
-        remise: 0,
-        net: mainBrut,
+        remise: mainRemise,
+        remisePct: pos.mainRemisePct || 0,
+        remiseAmt: pos.mainRemiseAmt || 0,
+        net: mainNet,
       },
       subRow:
         caissesSup > 0
@@ -307,23 +352,12 @@ export function computeTotals(state) {
               hostId: pos.id,
               label: "Caisses supplémentaires" + suffix,
               qty: caissesSup,
-              pu: state.pCaisseN,
-              brut: extraBrut,
-              remise: 0,
-              net: extraBrut,
-            }
-          : null,
-      remiseRow:
-        remise > 0
-          ? {
-              hostId: pos.id,
-              label: "Remise POS" + suffix,
-              qty: null,
-              pu: null,
-              brut: 0,
-              remise,
-              net: -remise,
-              isRemise: true,
+              pu: supPrice,
+              brut: supBrut,
+              remise: supRemise,
+              remisePct: pos.supRemisePct || 0,
+              remiseAmt: pos.supRemiseAmt || 0,
+              net: supNet,
             }
           : null,
     };
@@ -331,26 +365,25 @@ export function computeTotals(state) {
 
   const posActive = posInstances.length > 0;
 
-  // Totals
   const gross =
     moduleRows.reduce((s, r) => s + r.brut, 0) +
     moduleUserSubRows.reduce((s, r) => s + r.brut, 0) +
     posInstances.reduce((s, p) => s + p.brut, 0);
   const lineRemises =
     moduleRows.reduce((s, r) => s + r.remise, 0) +
+    moduleUserSubRows.reduce((s, r) => s + r.remise, 0) +
     posInstances.reduce((s, p) => s + p.remise, 0);
   const subtotalAfterLineRemises = Math.max(0, gross - lineRemises);
-  const globalRemise = applyRemise(subtotalAfterLineRemises, state.rMensPct, state.rMensAmt);
+  const globalRemise = computeRemise(subtotalAfterLineRemises, state.rMensPct, state.rMensAmt);
   const mensNet = Math.max(0, subtotalAfterLineRemises - globalRemise);
   const mensTva = mensNet * tRate;
   const mensTtc = mensNet + mensTva;
 
-  // Services & Formation
   const sfLines = state.sf.map((l) => {
     const visible = l.active && (!l.requiresPOS || posActive);
     const qty = l.isFormation ? Math.max(1, l.qty || 1) : 1;
     const brut = l.prix * qty;
-    const rem = applyRemise(brut, l.remisePct, l.remiseAmt);
+    const rem = computeRemise(brut, l.remisePct, l.remiseAmt);
     const net = Math.max(0, brut - rem);
     return { ...l, qty, visible, brut, rem, net, tva: net * tRate, ttc: net + net * tRate };
   });
@@ -367,7 +400,7 @@ export function computeTotals(state) {
   const sfTtc = sfNet + sfTva;
 
   const totalExtraUsers = moduleUserSubRows.reduce((s, r) => s + r.qty, 0);
-  const totalIncludedUsers = moduleRows.length; // 1 per module
+  const totalIncludedUsers = moduleRows.length;
 
   return {
     moduleRows,
@@ -430,3 +463,7 @@ export function addDays(dateISO, days) {
   d.setDate(d.getDate() + (days || 0));
   return d;
 }
+
+// Clause contractuelle (non modifiable)
+export const LEGAL_CLAUSE =
+  "En apposant sa signature et en acceptant le présent devis, le Client reconnaît passer une commande ferme et irrévocable. Cette acceptation constitue un engagement contractuel définitif pour une durée ferme de trente-six (36) mois, non résiliable par anticipation.";

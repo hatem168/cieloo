@@ -1,0 +1,27 @@
+{
+  "summary": "Itération 4 (flexibilité tarifaire maximale v10) testée end-to-end avec succès — TOUS les flows critiques passent au premier essai (8/8 batches). Login admin/cieloo2025 OK ; ContratPanel expose bien le textarea data-testid='contrat-observations-input' persisté dans cieloo_v10.contrat.observations après save-contrat-btn ; ModulesPanel propose pour chaque module actif deux sous-cartes distinctes 'Ligne Module' et 'Ligne Utilisateurs supplémentaires' avec tous les testids conformes (mod-price-{id}, mod-remise-pct/amt-{id}, mod-extra-users-{id}, mod-user-price-{id}, mod-user-remise-pct/amt-{id}) ; RemisePair bidirectionnel vérifié mathématiquement : sur Négoce price=60€, saisir 10 dans mod-remise-pct-negoce → mod-remise-amt-negoce affiche EXACTEMENT 6 ✓, puis saisir 5 dans mod-remise-amt-negoce → mod-remise-pct-negoce affiche EXACTEMENT 8.33 ✓ ; POS : pos-caisse-principale-{idx} readOnly value='1' + pos-main-price/remise-pct/amt-{idx} + pos-caisses-sup-{idx} libre + pos-sup-price/remise-pct/amt-{idx} tous présents et fonctionnels ; save-modules-btn persiste tout ; Aperçu affiche 6 colonnes exactes ['LIBELLÉ','QTÉ','PU (€)','REMISE','ÉQUIV. TND','TOTAL HT'] et la sous-ligne 'Remise POS — enseigne' séparée a bien disparu (remise intégrée par ligne) ; badge Total Mensuel HT affiche 154€ (= 55+27+27+27+18) conforme au scénario de calcul complet ; ProForma : data-testid='proforma-observations' affiché uniquement si observations non vide (vérifié dans les 2 états) + data-testid='proforma-legal-clause' TOUJOURS affiché contenant '36'/'trente-six'/'irrévocable' + mention 'Lu et approuvé — Bon pour commande ferme' présente ailleurs sur la page ; Persistance F5 : cieloo_v10 conserve contrat.observations, modules.negoce.{price:60, remiseAmt:5, userRemisePct:10}, posInstances[0].{mainRemiseAmt:3, supRemisePct:10, caissesSup:2} ; Prospect /prospect OK avec prospect-mod-negoce trouvé ; migration v9→v10 implicite OK (normalize() mappe l'ancien instance.remisePct→mainRemisePct).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "store.js : computeRemise() donne priorité à remiseAmt>0 avant remisePct — cohérent avec le contrat 'one-at-a-time' du RemisePair (saisie d'un champ zéro l'autre).",
+    "RemisePair.jsx : calcul effectif (effPct/effAmt) via pctFromAmt/amtFromPct expose la valeur dérivée en affichage — UX claire ; bon bornage [0,100] pour pct et [0,brut] pour amt.",
+    "normalize() v9→v10 : migration posInstances.remisePct/remiseAmt → mainRemisePct/mainRemiseAmt via `p.mainRemisePct ?? p.remisePct ?? 0` — robuste et idempotente.",
+    "ModulesPanel : architecture LineCard/LineGrid/PriceField/NetBadge en composants internes = bon découpage sans sur-fragmentation ; ~430 lignes, en-dessous du seuil 700.",
+    "LEGAL_CLAUSE exportée comme constante — bien (source unique de vérité). Mention 'Lu et approuvé — Bon pour commande ferme...' confirmée dans body de /proforma.",
+    "Aucun problème MongoDB _id (app full client-side localStorage)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (8/8 batches, ~20 sous-assertions)"},
+  "test_credentials": "admin / cieloo2025",
+  "seed_data_creation": "localStorage cieloo_v10 créé avec : contrat.observations='Observations test: livraison urgente, formation dédiée.', modules.negoce {active:true, price:60, remiseAmt:5, extraUsers:3, userRemisePct:10}, modules.crm {active:true, remisePct:10}, posInstances[0] {name:'Tunis', mainRemiseAmt:3, caissesSup:2, supRemisePct:10}.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Storage key v10 = 'cieloo_v10'. Testids v10 confirmés fonctionnels : contrat-observations-input (textarea), save-contrat-btn, mod-toggle-{id}, mod-price-{id}, mod-remise-pct-{id}, mod-remise-amt-{id}, mod-extra-users-{id}, mod-user-price-{id}, mod-user-remise-pct-{id}, mod-user-remise-amt-{id}, pos-add-btn, pos-remove-{idx}, pos-name-{idx}, pos-caisse-principale-{idx} (readOnly='1'), pos-main-price-{idx}, pos-main-remise-pct-{idx}, pos-main-remise-amt-{idx}, pos-caisses-sup-{idx}, pos-sup-price-{idx}, pos-sup-remise-pct-{idx}, pos-sup-remise-amt-{idx}, save-modules-btn, recap-table (6 col), proforma-observations (conditionnel), proforma-legal-clause (toujours). RemisePair bidirectionnel vérifié avec précision arithmétique (round 2 décimales). Mention 'Lu et approuvé — Bon pour commande ferme...' présente sur /proforma (hors testid legal-clause, probablement dans bloc Bon pour accord).",
+  "rca of the issue": "N/A — aucun bug détecté dans cette itération."
+}

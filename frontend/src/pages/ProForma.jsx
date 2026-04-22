@@ -2,7 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/context/AppContext";
 import { ArrowLeft, Printer, FileDown } from "lucide-react";
-import { fmtEUR, fmtTND, addDays, autoNumero } from "@/lib/store";
+import { fmtEUR, fmtTND, addDays, autoNumero, LEGAL_CLAUSE } from "@/lib/store";
 
 export default function ProForma() {
   const { state, totals } = useApp();
@@ -278,17 +278,48 @@ export default function ProForma() {
           </div>
         </div>
 
-        {/* Accord */}
+        {/* Observations */}
+        {(state.contrat.observations || "").trim() && (
+          <div className="px-10 pb-2">
+            <div className="rounded-lg border-l-4 border-amber-400 bg-amber-50/50 px-5 py-4" data-testid="proforma-observations">
+              <div className="text-[10px] uppercase tracking-[0.15em] text-amber-700 font-semibold mb-1">
+                Observations
+              </div>
+              <div className="text-sm text-slate-800 whitespace-pre-wrap">
+                {state.contrat.observations}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Accord + Clause contractuelle */}
         <div className="border-t-2 border-dashed border-slate-200 px-10 py-8">
           <h3 className="font-display font-semibold text-sm uppercase tracking-[0.15em] text-blue-700 mb-4">
             Bon pour accord
           </h3>
+
+          {/* Clause contractuelle obligatoire */}
+          <div
+            className="rounded-lg border-2 border-slate-300 bg-slate-50 px-5 py-4 mb-6"
+            data-testid="proforma-legal-clause"
+          >
+            <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600 font-semibold mb-2">
+              Engagement contractuel
+            </div>
+            <p className="text-xs text-slate-800 leading-relaxed italic">
+              « {LEGAL_CLAUSE} »
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div>
               <SignField label="Nom du client / représentant" />
               <div className="mt-4">
                 <SignField label="Date" />
               </div>
+              <p className="text-[10px] text-slate-500 italic mt-3">
+                Mention manuscrite « Lu et approuvé — Bon pour commande ferme et irrévocable pour 36 mois »
+              </p>
             </div>
             <div>
               <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-2">
@@ -327,7 +358,6 @@ function buildModuleRows(totals) {
   totals.posInstances.forEach((p) => {
     rows.push({ ...p.mainRow, kind: "module" });
     if (p.subRow) rows.push({ ...p.subRow, kind: "sub" });
-    if (p.remiseRow) rows.push({ ...p.remiseRow, kind: "remise" });
   });
   return rows;
 }

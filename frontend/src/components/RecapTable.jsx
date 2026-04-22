@@ -83,7 +83,6 @@ export default function RecapTable({ state, totals }) {
   totals.posInstances.forEach((p) => {
     modulesRows.push({ key: "p-main-" + p.id, ...p.mainRow });
     if (p.subRow) modulesRows.push({ key: "p-sub-" + p.id, sub: true, ...p.subRow });
-    if (p.remiseRow) modulesRows.push({ key: "p-rem-" + p.id, ...p.remiseRow });
   });
 
   // Formation rows (reused)

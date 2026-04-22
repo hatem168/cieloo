@@ -1,12 +1,11 @@
 import React from "react";
 import { useApp } from "@/context/AppContext";
-import { MODULES_DEF, createPosInstance, fmtEUR } from "@/lib/store";
+import { MODULES_DEF, createPosInstance, fmtEUR, computeRemise } from "@/lib/store";
 import {
   Blocks,
   Check,
   Users,
   MonitorSmartphone,
-  Tag,
   Plus,
   Trash2,
   Store,
@@ -16,12 +15,11 @@ import {
 import {
   PageHeader,
   Card,
-  Field,
-  Input,
   SaveBar,
   SavedToast,
   useToast,
 } from "@/components/common/UI";
+import RemisePair from "@/components/common/RemisePair";
 
 export default function ModulesPanel() {
   const { draft, updateDraft, commitDraft, state } = useApp();
@@ -30,43 +28,29 @@ export default function ModulesPanel() {
   const toggleMod = (id) =>
     updateDraft((d) => ({
       ...d,
-      modules: {
-        ...d.modules,
-        [id]: { ...d.modules[id], active: !d.modules[id].active },
-      },
+      modules: { ...d.modules, [id]: { ...d.modules[id], active: !d.modules[id].active } },
     }));
 
-  const setModField = (id, field, value) =>
-    updateDraft((d) => {
-      const current = d.modules[id];
-      const patch = { [field]: value };
-      if (field === "remisePct" && value > 0) patch.remiseAmt = 0;
-      if (field === "remiseAmt" && value > 0) patch.remisePct = 0;
-      return { ...d, modules: { ...d.modules, [id]: { ...current, ...patch } } };
-    });
+  const patchMod = (id, patch) =>
+    updateDraft((d) => ({
+      ...d,
+      modules: { ...d.modules, [id]: { ...d.modules[id], ...patch } },
+    }));
 
   const addPos = () =>
     updateDraft((d) => ({
       ...d,
-      posInstances: [...d.posInstances, createPosInstance("", 0)],
+      posInstances: [
+        ...d.posInstances,
+        createPosInstance("", 0, d.pCaisse1, d.pCaisseN),
+      ],
     }));
-
   const removePos = (id) =>
+    updateDraft((d) => ({ ...d, posInstances: d.posInstances.filter((p) => p.id !== id) }));
+  const patchPos = (id, patch) =>
     updateDraft((d) => ({
       ...d,
-      posInstances: d.posInstances.filter((p) => p.id !== id),
-    }));
-
-  const setPos = (id, field, value) =>
-    updateDraft((d) => ({
-      ...d,
-      posInstances: d.posInstances.map((p) => {
-        if (p.id !== id) return p;
-        const patch = { [field]: value };
-        if (field === "remisePct" && value > 0) patch.remiseAmt = 0;
-        if (field === "remiseAmt" && value > 0) patch.remisePct = 0;
-        return { ...p, ...patch };
-      }),
+      posInstances: d.posInstances.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     }));
 
   return (
@@ -74,26 +58,23 @@ export default function ModulesPanel() {
       <PageHeader
         icon={Blocks}
         title="Modules & Configuration"
-        subtitle="Prix ajustable par module · 1 utilisateur inclus · utilisateurs supplémentaires facturés par module"
+        subtitle="Prix & remise par ligne (module + users supp) — bidirectionnels %/€"
       />
 
-      <Card
-        title="Modules Essentiels"
-        subtitle={`Chaque module = 1 admin Back-office inclus + (n) utilisateurs supp. à ${draft.pUser} €/u./mois`}
-      >
+      <Card title="Modules Essentiels" subtitle="1 utilisateur Back-office inclus par module · users supp facturés par module">
         <div className="space-y-3">
           {MODULES_DEF.map((m) => {
             const mod = draft.modules[m.id];
             const active = mod?.active;
             const price = mod.price ?? draft.pModule;
-            const remise =
-              mod.remiseAmt > 0
-                ? Math.min(mod.remiseAmt, price)
-                : (price * (mod.remisePct || 0)) / 100;
-            const modNet = Math.max(0, price - remise);
-            const extraUsers = Math.max(0, mod.extraUsers || 0);
-            const usersBrut = extraUsers * draft.pUser;
-            const totalLine = modNet + usersBrut;
+            const modRem = computeRemise(price, mod.remisePct, mod.remiseAmt);
+            const modNet = Math.max(0, price - modRem);
+            const extra = Math.max(0, mod.extraUsers || 0);
+            const userPrice = mod.userPrice ?? draft.pUser;
+            const uBrut = extra * userPrice;
+            const uRem = computeRemise(uBrut, mod.userRemisePct, mod.userRemiseAmt);
+            const uNet = Math.max(0, uBrut - uRem);
+            const total = modNet + uNet;
             return (
               <div
                 key={m.id}
@@ -114,16 +95,14 @@ export default function ModulesPanel() {
                     {active && <Check size={14} strokeWidth={3} />}
                   </button>
                   <div className="flex-1 min-w-0">
-                    <div className="font-display font-semibold text-slate-900 text-sm">
-                      {m.name}
-                    </div>
+                    <div className="font-display font-semibold text-slate-900 text-sm">{m.name}</div>
                     <div className="text-xs text-slate-500">{m.desc}</div>
                   </div>
                   {active && (
                     <div className="text-right">
-                      <div className="text-[10px] uppercase tracking-wide text-slate-400">Total</div>
+                      <div className="text-[10px] uppercase tracking-wide text-slate-400">Total ligne</div>
                       <div className="font-display font-semibold text-blue-700 nums">
-                        {fmtEUR(totalLine)} / mois
+                        {fmtEUR(total)} / mois
                       </div>
                     </div>
                   )}
@@ -131,95 +110,78 @@ export default function ModulesPanel() {
 
                 {active && (
                   <div className="px-4 pb-4 pt-3 border-t border-slate-100 space-y-4">
-                    {/* Ligne 1 : Prix + Remise + Net module */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                      <Field label="Prix forcé (€ / mois)" hint={`Défaut : ${draft.pModule} €`}>
-                        <div className="relative">
-                          <Euro
-                            size={14}
-                            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    {/* LIGNE 1 — MODULE */}
+                    <LineCard
+                      label="Ligne Module"
+                      badge="1 utilisateur Back-office inclus"
+                      badgeTone="emerald"
+                    >
+                      <LineGrid>
+                        <PriceField
+                          label="PU forcé (€ / mois)"
+                          defaultLabel={`Défaut : ${draft.pModule} €`}
+                          value={price}
+                          testid={`mod-price-${m.id}`}
+                          onChange={(v) => patchMod(m.id, { price: v })}
+                        />
+                        <div className="md:col-span-2">
+                          <RemisePair
+                            brut={price}
+                            pct={mod.remisePct}
+                            amt={mod.remiseAmt}
+                            testidPct={`mod-remise-pct-${m.id}`}
+                            testidAmt={`mod-remise-amt-${m.id}`}
+                            onChange={({ pct, amt }) =>
+                              patchMod(m.id, { remisePct: pct, remiseAmt: amt })
+                            }
                           />
-                          <Input
+                        </div>
+                        <NetBadge label="Net module" value={modNet} />
+                      </LineGrid>
+                    </LineCard>
+
+                    {/* LIGNE 2 — USERS SUPP */}
+                    <LineCard label="Ligne Utilisateurs supplémentaires" tone="slate">
+                      <LineGrid>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600 uppercase tracking-wide mb-1">
+                            <Users size={11} className="inline mr-1" /> Qté supp.
+                          </label>
+                          <input
                             type="number"
                             min={0}
-                            step="0.01"
-                            value={price}
-                            data-testid={`mod-price-${m.id}`}
+                            value={extra}
+                            data-testid={`mod-extra-users-${m.id}`}
                             onChange={(e) =>
-                              setModField(m.id, "price", parseFloat(e.target.value) || 0)
+                              patchMod(m.id, {
+                                extraUsers: Math.max(0, parseInt(e.target.value) || 0),
+                              })
                             }
-                            className="pl-9"
+                            className="block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none nums"
                           />
                         </div>
-                      </Field>
-                      <RemisePctInput
-                        testid={`mod-remise-pct-${m.id}`}
-                        value={mod.remisePct}
-                        onChange={(v) => setModField(m.id, "remisePct", v)}
-                      />
-                      <RemiseAmtInput
-                        testid={`mod-remise-amt-${m.id}`}
-                        value={mod.remiseAmt}
-                        onChange={(v) => setModField(m.id, "remiseAmt", v)}
-                      />
-                      <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs flex items-center justify-between">
-                        <span className="text-slate-500">Net module</span>
-                        <span className="font-display font-semibold text-slate-900 nums">
-                          {fmtEUR(modNet)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Ligne 2 : Users inclus + extra */}
-                    <div className="rounded-lg bg-emerald-50/60 border border-emerald-200 p-3">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Check size={14} className="text-emerald-700" strokeWidth={3} />
-                        <span className="text-xs font-semibold text-emerald-800">
-                          1 utilisateur Back-office inclus dans ce module
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                        <Field
-                          label="Utilisateurs supplémentaires"
-                          hint={`× ${draft.pUser} € / utilisateur / mois`}
-                        >
-                          <div className="relative">
-                            <Users
-                              size={14}
-                              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                            />
-                            <Input
-                              type="number"
-                              min={0}
-                              value={extraUsers}
-                              data-testid={`mod-extra-users-${m.id}`}
-                              onChange={(e) =>
-                                setModField(
-                                  m.id,
-                                  "extraUsers",
-                                  Math.max(0, parseInt(e.target.value) || 0)
-                                )
-                              }
-                              className="pl-9"
-                            />
-                          </div>
-                        </Field>
-                        <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs flex items-center justify-between">
-                          <span className="text-slate-500">
-                            {extraUsers} × {draft.pUser} €
-                          </span>
-                          <span className="font-display font-semibold text-slate-900 nums">
-                            {fmtEUR(usersBrut)} / mois
-                          </span>
+                        <PriceField
+                          label="PU utilisateur (€)"
+                          defaultLabel={`Défaut : ${draft.pUser} €`}
+                          value={userPrice}
+                          testid={`mod-user-price-${m.id}`}
+                          onChange={(v) => patchMod(m.id, { userPrice: v })}
+                        />
+                        <div>
+                          <RemisePair
+                            brut={uBrut}
+                            pct={mod.userRemisePct}
+                            amt={mod.userRemiseAmt}
+                            testidPct={`mod-user-remise-pct-${m.id}`}
+                            testidAmt={`mod-user-remise-amt-${m.id}`}
+                            onChange={({ pct, amt }) =>
+                              patchMod(m.id, { userRemisePct: pct, userRemiseAmt: amt })
+                            }
+                          />
                         </div>
-                        <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs flex items-center justify-between">
-                          <span className="text-slate-500">Ligne totale</span>
-                          <span className="font-display font-semibold text-blue-700 nums">
-                            {fmtEUR(totalLine)} / mois
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                        <NetBadge label="Net users" value={uNet} hint={`${extra} × ${fmtEUR(userPrice)}`} />
+                      </LineGrid>
+                    </LineCard>
                   </div>
                 )}
               </div>
@@ -228,11 +190,10 @@ export default function ModulesPanel() {
         </div>
       </Card>
 
-      {/* POS Instances */}
       <div className="mt-6">
         <Card
           title="Instances CielOo POS — Multi-enseignes"
-          subtitle="1 Administrateur + 1 Caisse Principale (inclus) + (n) Caisses supplémentaires"
+          subtitle="Caisse Principale (qty verrouillée = 1) + (n) Caisses supplémentaires · prix & remise par ligne"
           actions={
             <button
               onClick={addPos}
@@ -250,14 +211,15 @@ export default function ModulesPanel() {
           ) : (
             <div className="space-y-3">
               {draft.posInstances.map((pos, idx) => {
-                const mainBrut = draft.pCaisse1;
-                const extraBrut = Math.max(0, pos.caissesSup || 0) * draft.pCaisseN;
-                const brut = mainBrut + extraBrut;
-                const remise =
-                  pos.remiseAmt > 0
-                    ? Math.min(pos.remiseAmt, brut)
-                    : (brut * (pos.remisePct || 0)) / 100;
-                const net = Math.max(0, brut - remise);
+                const mainPrice = pos.mainPrice ?? draft.pCaisse1;
+                const supPrice = pos.supPrice ?? draft.pCaisseN;
+                const mainRem = computeRemise(mainPrice, pos.mainRemisePct, pos.mainRemiseAmt);
+                const mainNet = Math.max(0, mainPrice - mainRem);
+                const caissesSup = Math.max(0, pos.caissesSup || 0);
+                const supBrut = caissesSup * supPrice;
+                const supRem = computeRemise(supBrut, pos.supRemisePct, pos.supRemiseAmt);
+                const supNet = Math.max(0, supBrut - supRem);
+                const posTotal = mainNet + supNet;
                 return (
                   <div
                     key={pos.id}
@@ -270,7 +232,7 @@ export default function ModulesPanel() {
                         Enseigne POS #{idx + 1}
                       </span>
                       <span className="ml-auto text-xs font-semibold text-blue-700 nums">
-                        Net : {fmtEUR(net)} / mois
+                        Net : {fmtEUR(posTotal)} / mois
                       </span>
                       <button
                         onClick={() => removePos(pos.id)}
@@ -282,93 +244,104 @@ export default function ModulesPanel() {
                       </button>
                     </div>
 
-                    <div className="p-4 space-y-4">
-                      <Field label="Nom de l'enseigne">
-                        <Input
+                    <div className="p-4 space-y-3">
+                      <label className="block">
+                        <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-wide mb-1 block">
+                          Nom de l'enseigne
+                        </span>
+                        <input
                           value={pos.name}
                           data-testid={`pos-name-${idx}`}
                           placeholder="Ex : Carrefour Tunis"
-                          onChange={(e) => setPos(pos.id, "name", e.target.value)}
+                          onChange={(e) => patchPos(pos.id, { name: e.target.value })}
+                          className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
                         />
-                      </Field>
+                      </label>
 
-                      {/* Caisse principale verrouillée */}
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 rounded-lg bg-slate-50 border border-slate-200 p-3 items-end">
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1.5 uppercase tracking-wide flex items-center gap-1.5">
-                            <Lock size={11} /> Caisse Principale
-                          </label>
-                          <div className="flex items-center gap-2">
-                            <Input
+                      {/* LIGNE — Caisse Principale */}
+                      <LineCard
+                        label="Caisse Principale"
+                        badge="Qté verrouillée · 1 administrateur POS inclus"
+                        badgeTone="emerald"
+                      >
+                        <LineGrid>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-slate-600 uppercase tracking-wide mb-1 flex items-center gap-1">
+                              <Lock size={10} /> Qté (verrouillée)
+                            </label>
+                            <input
                               value="1"
                               readOnly
                               disabled
                               data-testid={`pos-caisse-principale-${idx}`}
-                              className="bg-slate-100 cursor-not-allowed"
+                              className="block w-full rounded-lg border border-slate-200 bg-slate-100 text-slate-500 px-3 py-2 text-sm cursor-not-allowed nums"
                             />
                           </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            Qté verrouillée · {draft.pCaisse1} € / mois
-                          </p>
-                        </div>
-                        <Field
-                          label="Caisses supplémentaires"
-                          hint={`× ${draft.pCaisseN} € / caisse / mois`}
-                        >
-                          <div className="relative">
-                            <MonitorSmartphone
-                              size={14}
-                              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                          <PriceField
+                            label="PU forcé (€)"
+                            defaultLabel={`Défaut : ${draft.pCaisse1} €`}
+                            value={mainPrice}
+                            testid={`pos-main-price-${idx}`}
+                            onChange={(v) => patchPos(pos.id, { mainPrice: v })}
+                          />
+                          <div>
+                            <RemisePair
+                              brut={mainPrice}
+                              pct={pos.mainRemisePct}
+                              amt={pos.mainRemiseAmt}
+                              testidPct={`pos-main-remise-pct-${idx}`}
+                              testidAmt={`pos-main-remise-amt-${idx}`}
+                              onChange={({ pct, amt }) =>
+                                patchPos(pos.id, { mainRemisePct: pct, mainRemiseAmt: amt })
+                              }
                             />
-                            <Input
+                          </div>
+                          <NetBadge label="Net principale" value={mainNet} />
+                        </LineGrid>
+                      </LineCard>
+
+                      {/* LIGNE — Caisses supp */}
+                      <LineCard label="Caisses supplémentaires" tone="slate">
+                        <LineGrid>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-slate-600 uppercase tracking-wide mb-1">
+                              <MonitorSmartphone size={11} className="inline mr-1" /> Qté
+                            </label>
+                            <input
                               type="number"
                               min={0}
-                              value={pos.caissesSup || 0}
+                              value={caissesSup}
                               data-testid={`pos-caisses-sup-${idx}`}
                               onChange={(e) =>
-                                setPos(
-                                  pos.id,
-                                  "caissesSup",
-                                  Math.max(0, parseInt(e.target.value) || 0)
-                                )
+                                patchPos(pos.id, {
+                                  caissesSup: Math.max(0, parseInt(e.target.value) || 0),
+                                })
                               }
-                              className="pl-9"
+                              className="block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none nums"
                             />
                           </div>
-                        </Field>
-                        <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs flex items-center justify-between">
-                          <span className="text-slate-500">Total caisses</span>
-                          <span className="font-display font-semibold text-slate-900 nums">
-                            {1 + (pos.caissesSup || 0)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <RemisePctInput
-                          testid={`pos-remise-pct-${idx}`}
-                          value={pos.remisePct}
-                          onChange={(v) => setPos(pos.id, "remisePct", v)}
-                        />
-                        <RemiseAmtInput
-                          testid={`pos-remise-amt-${idx}`}
-                          value={pos.remiseAmt}
-                          onChange={(v) => setPos(pos.id, "remiseAmt", v)}
-                        />
-                        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs flex items-center gap-2 text-emerald-800">
-                          <Check size={14} strokeWidth={3} className="shrink-0" />
-                          <span>1 administrateur POS inclus</span>
-                        </div>
-                      </div>
-
-                      <div className="text-xs text-slate-500 flex items-center justify-between">
-                        <span>
-                          Brut : {fmtEUR(brut)} · Remise : {fmtEUR(remise)}
-                        </span>
-                        <span className="font-display font-semibold text-slate-900 nums">
-                          = {fmtEUR(net)}
-                        </span>
-                      </div>
+                          <PriceField
+                            label="PU forcé (€ / caisse)"
+                            defaultLabel={`Défaut : ${draft.pCaisseN} €`}
+                            value={supPrice}
+                            testid={`pos-sup-price-${idx}`}
+                            onChange={(v) => patchPos(pos.id, { supPrice: v })}
+                          />
+                          <div>
+                            <RemisePair
+                              brut={supBrut}
+                              pct={pos.supRemisePct}
+                              amt={pos.supRemiseAmt}
+                              testidPct={`pos-sup-remise-pct-${idx}`}
+                              testidAmt={`pos-sup-remise-amt-${idx}`}
+                              onChange={({ pct, amt }) =>
+                                patchPos(pos.id, { supRemisePct: pct, supRemiseAmt: amt })
+                              }
+                            />
+                          </div>
+                          <NetBadge label="Net supp." value={supNet} hint={`${caissesSup} × ${fmtEUR(supPrice)}`} />
+                        </LineGrid>
+                      </LineCard>
                     </div>
                   </div>
                 );
@@ -397,41 +370,59 @@ export default function ModulesPanel() {
   );
 }
 
-function RemisePctInput({ testid, value, onChange }) {
+function LineCard({ label, badge, badgeTone = "slate", tone = "slate", children }) {
+  const bg = tone === "emerald" ? "bg-emerald-50/40" : "bg-slate-50/60";
+  const bTone =
+    badgeTone === "emerald"
+      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+      : "bg-slate-100 text-slate-700 border-slate-200";
   return (
-    <Field label="Remise %">
-      <div className="relative">
-        <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-600" />
-        <Input
-          type="number"
-          min={0}
-          max={100}
-          step="0.1"
-          value={value || 0}
-          data-testid={testid}
-          onChange={(e) => onChange(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
-          className="pl-9"
-        />
+    <div className={`rounded-lg border border-slate-200 p-3 ${bg}`}>
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
+        <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-[0.12em]">
+          {label}
+        </span>
+        {badge && (
+          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${bTone}`}>
+            ✓ {badge}
+          </span>
+        )}
       </div>
-    </Field>
+      {children}
+    </div>
   );
 }
 
-function RemiseAmtInput({ testid, value, onChange }) {
+function LineGrid({ children }) {
+  return <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">{children}</div>;
+}
+
+function PriceField({ label, defaultLabel, value, testid, onChange }) {
   return (
-    <Field label="Remise (€)">
-      <div className="relative">
-        <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-600" />
-        <Input
-          type="number"
-          min={0}
-          step="0.01"
-          value={value || 0}
-          data-testid={testid}
-          onChange={(e) => onChange(Math.max(0, parseFloat(e.target.value) || 0))}
-          className="pl-9"
-        />
-      </div>
-    </Field>
+    <div>
+      <label className="block text-[10px] font-semibold text-slate-600 uppercase tracking-wide mb-1">
+        <Euro size={11} className="inline mr-1" /> {label}
+      </label>
+      <input
+        type="number"
+        min={0}
+        step="0.01"
+        value={value || 0}
+        data-testid={testid}
+        onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+        className="block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none nums"
+      />
+      {defaultLabel && <p className="text-[10px] text-slate-400 mt-0.5">{defaultLabel}</p>}
+    </div>
+  );
+}
+
+function NetBadge({ label, value, hint }) {
+  return (
+    <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs">
+      <div className="text-slate-500">{label}</div>
+      <div className="font-display font-semibold text-slate-900 nums">{fmtEUR(value)}</div>
+      {hint && <div className="text-[10px] text-slate-400 nums mt-0.5">{hint}</div>}
+    </div>
   );
 }
