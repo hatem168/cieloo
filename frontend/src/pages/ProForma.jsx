@@ -104,12 +104,23 @@ export default function ProForma() {
           </div>
 
           <PFTable headers={["Libellé", "Qté", "PU (€)", `Équiv. ${currency.sym}`, "Total HT"]}>
-            {totals.moduleRows.map((r) => (
-              <PFRow key={r.id} r={r} state={state} />
-            ))}
-            {totals.posRow && <PFRow key="pos" r={totals.posRow} state={state} />}
-            {totals.userSubRow && <PFRow sub r={totals.userSubRow} state={state} />}
-            {totals.caisseSubRow && <PFRow sub r={totals.caisseSubRow} state={state} />}
+            {(() => {
+              const rows = [];
+              const allMods = [
+                ...totals.moduleRows,
+                ...(totals.posRow ? [totals.posRow] : []),
+              ];
+              allMods.forEach((m) => {
+                rows.push(<PFRow key={"m-" + m.id} r={m} state={state} />);
+                if (totals.userSubRow && totals.userSubRow.hostId === m.id) {
+                  rows.push(<PFRow key={"u-" + m.id} sub r={totals.userSubRow} state={state} />);
+                }
+                if (totals.caisseSubRow && totals.caisseSubRow.hostId === m.id) {
+                  rows.push(<PFRow key={"c-" + m.id} sub r={totals.caisseSubRow} state={state} />);
+                }
+              });
+              return rows;
+            })()}
             {totals.remiseMensAmt > 0 && (
               <tr>
                 <td colSpan={3} className="px-4 py-2 text-sm text-emerald-700 font-medium">Remise abonnement</td>
