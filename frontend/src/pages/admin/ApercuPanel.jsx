@@ -11,11 +11,9 @@ export default function ApercuPanel() {
   const navigate = useNavigate();
   const { client, contrat, currency } = state;
   const modNames = [
-    ...totals.selModules.map((m) => m.name),
-    totals.posActive && "POS",
-  ]
-    .filter(Boolean)
-    .join(" + ");
+    ...totals.moduleRows.map((m) => m.label.replace("Module ", "")),
+    ...totals.posInstances.map((p) => "POS" + (p.name ? " (" + p.name + ")" : "")),
+  ].join(" + ");
 
   return (
     <div>
@@ -55,7 +53,7 @@ export default function ApercuPanel() {
           icon={Package}
           label="Modules retenus"
           value={modNames || "Aucun"}
-          sub={`${totals.selModules.length + (totals.posActive ? 1 : 0)} module(s) · ${totals.extraUsers} utilisateurs supp.`}
+          sub={`${totals.moduleRows.length + totals.posInstances.length} module(s) · ${state.users.count} utilisateurs supp.`}
         />
         <SynthCard
           icon={Sparkles}

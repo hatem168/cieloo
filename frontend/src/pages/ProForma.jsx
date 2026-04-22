@@ -2,7 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/context/AppContext";
 import { ArrowLeft, Printer, FileDown } from "lucide-react";
-import { fmtEUR, fmtTND, fmtNumber, addDays, autoNumero } from "@/lib/store";
+import { fmtEUR, fmtTND, addDays, autoNumero } from "@/lib/store";
 
 export default function ProForma() {
   const { state, totals } = useApp();
@@ -16,15 +16,15 @@ export default function ProForma() {
   const print = () => window.print();
 
   const modNames = [
-    ...totals.selModules.map((m) => m.name),
-    totals.posActive && "POS",
-  ]
-    .filter(Boolean)
-    .join(" + ") || "—";
+    ...totals.moduleRows.map((m) => m.label.replace("Module ", "")),
+    ...totals.posInstances.map((p) => "POS" + (p.name ? " (" + p.name + ")" : "")),
+  ].join(" + ") || "—";
+
+  const totalEnseignes = totals.posInstances.length;
+  const totalCaisses = totals.posInstances.reduce((s, p) => s + p.caisses, 0);
 
   return (
     <div className="min-h-screen bg-slate-100 py-10">
-      {/* Toolbar */}
       <div className="max-w-4xl mx-auto px-6 mb-5 flex items-center justify-between no-print">
         <button
           onClick={() => navigate("/admin/apercu")}
@@ -51,7 +51,10 @@ export default function ProForma() {
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto bg-white shadow-xl rounded-xl overflow-hidden print-page proforma-page" data-testid="proforma-doc">
+      <div
+        className="max-w-4xl mx-auto bg-white shadow-xl rounded-xl overflow-hidden print-page proforma-page"
+        data-testid="proforma-doc"
+      >
         {/* Header */}
         <header className="bg-[#0B1220] text-white px-10 py-7 flex items-start justify-between">
           <div>
@@ -59,7 +62,9 @@ export default function ProForma() {
               <span className="font-bold text-white">Ciel</span>
               <span className="font-light italic text-blue-400">Oo</span>
             </div>
-            <div className="text-[10px] font-semibold tracking-[0.2em] text-slate-400 mt-1 uppercase">ERP Cloud</div>
+            <div className="text-[10px] font-semibold tracking-[0.2em] text-slate-400 mt-1 uppercase">
+              ERP Cloud
+            </div>
           </div>
           <div className="text-right">
             <div className="inline-block bg-blue-500/20 text-blue-300 text-[10px] font-semibold tracking-[0.18em] uppercase px-3 py-1 rounded-full mb-2">
@@ -92,60 +97,80 @@ export default function ProForma() {
           </div>
         </div>
 
-        {/* Section 1 — Modules */}
+        {/* Modules */}
         <Section title="Abonnement Mensuel — Détail des Modules">
           <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-5 py-3 mb-4">
-            <div className="text-[10px] uppercase tracking-[0.15em] text-slate-500">Modules sélectionnés</div>
+            <div className="text-[10px] uppercase tracking-[0.15em] text-slate-500">Composition</div>
             <div className="font-display font-semibold text-slate-900 mt-1">{modNames}</div>
             <div className="text-xs text-blue-600 mt-1">
-              {totals.selModules.length + (totals.posActive ? 1 : 0)} module(s) · {totals.extraUsers} utilisateur(s) supplémentaire(s)
-              {totals.posActive && ` · ${state.caisses} caisse(s) POS`}
+              {totals.moduleRows.length + totalEnseignes} module(s) · {state.users.count} utilisateur(s) supplémentaire(s)
+              {totalEnseignes > 0 && ` · ${totalEnseignes} enseigne(s) POS · ${totalCaisses} caisse(s)`}
             </div>
           </div>
 
-          <PFTable headers={["Libellé", "Qté", "PU (€)", `Équiv. ${currency.sym}`, "Total HT"]}>
-            {(() => {
-              const rows = [];
-              const allMods = [
-                ...totals.moduleRows,
-                ...(totals.posRow ? [totals.posRow] : []),
-              ];
-              allMods.forEach((m) => {
-                rows.push(<PFRow key={"m-" + m.id} r={m} state={state} />);
-                if (totals.userSubRow && totals.userSubRow.hostId === m.id) {
-                  rows.push(<PFRow key={"u-" + m.id} sub r={totals.userSubRow} state={state} />);
-                }
-                if (totals.caisseSubRow && totals.caisseSubRow.hostId === m.id) {
-                  rows.push(<PFRow key={"c-" + m.id} sub r={totals.caisseSubRow} state={state} />);
-                }
-              });
-              return rows;
-            })()}
-            {totals.remiseMensAmt > 0 && (
-              <tr>
-                <td colSpan={3} className="px-4 py-2 text-sm text-emerald-700 font-medium">Remise abonnement</td>
-                <td className="px-4 py-2 text-xs text-right nums text-emerald-600">−{fmtTND(totals.remiseMensAmt, state)}</td>
-                <td className="px-4 py-2 text-sm text-right nums font-semibold text-emerald-700">−{fmtEUR(totals.remiseMensAmt)}</td>
+          <PFTable
+            headers={[
+              "Libellé",
+              "Qté",
+              "PU (€)",
+              "Remise",
+              `Équiv. ${currency.sym}`,
+              "Total HT",
+            ]}
+          >
+            {buildModuleRows(totals).map((r, i) => (
+              <PFRow key={i} r={r} state={state} />
+            ))}
+            {totals.globalRemise > 0 && (
+              <tr className="bg-emerald-50/40">
+                <td colSpan={3} className="px-4 py-2 text-sm text-emerald-700 font-medium">
+                  Remise globale abonnement
+                </td>
+                <td className="px-4 py-2 text-sm text-right nums text-emerald-700 font-semibold">
+                  −{fmtEUR(totals.globalRemise)}
+                </td>
+                <td className="px-4 py-2 text-xs text-right nums text-emerald-700">
+                  −{fmtTND(totals.globalRemise, state)}
+                </td>
+                <td className="px-4 py-2 text-sm text-right nums font-semibold text-emerald-700">
+                  −{fmtEUR(totals.globalRemise)}
+                </td>
               </tr>
             )}
             <tr className="bg-slate-50">
-              <td colSpan={3} className="px-4 py-3 text-sm font-semibold text-slate-900">Sous-total Abonnement HT / mois</td>
-              <td className="px-4 py-3 text-xs text-right nums text-slate-500">{fmtTND(totals.mensNet, state)}</td>
-              <td className="px-4 py-3 text-right nums font-bold text-blue-700">{fmtEUR(totals.mensNet)}</td>
+              <td colSpan={4} className="px-4 py-3 text-sm font-semibold text-slate-900">
+                Sous-total Abonnement HT / mois
+              </td>
+              <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+                {fmtTND(totals.mensNet, state)}
+              </td>
+              <td className="px-4 py-3 text-right nums font-bold text-blue-700">
+                {fmtEUR(totals.mensNet)}
+              </td>
             </tr>
           </PFTable>
         </Section>
 
-        {/* Section 2 — Formation */}
+        {/* Formation */}
         <Section title="Services & Installation — Prestations uniques">
-          <PFTable headers={["Libellé", "Qté", "PU (€)", `Équiv. ${currency.sym}`, "Total HT"]}>
+          <PFTable
+            headers={[
+              "Libellé",
+              "Qté",
+              "PU (€)",
+              "Remise",
+              `Équiv. ${currency.sym}`,
+              "Total HT",
+            ]}
+          >
             {totals.installLine?.visible && (
               <PFRow
                 r={{
                   label: totals.installLine.titre,
                   qty: "Forfait",
                   pu: totals.installLine.prix,
-                  total: totals.installLine.net,
+                  remise: totals.installLine.rem,
+                  net: totals.installLine.net,
                 }}
                 state={state}
               />
@@ -156,7 +181,8 @@ export default function ProForma() {
                   label: totals.formBO.titre,
                   qty: `${totals.formBO.qty} × ½ j`,
                   pu: totals.formBO.prix,
-                  total: totals.formBO.net,
+                  remise: totals.formBO.rem,
+                  net: totals.formBO.net,
                 }}
                 state={state}
               />
@@ -167,22 +193,29 @@ export default function ProForma() {
                   label: totals.formPOS.titre,
                   qty: `${totals.formPOS.qty} × ½ j`,
                   pu: totals.formPOS.prix,
-                  total: totals.formPOS.net,
+                  remise: totals.formPOS.rem,
+                  net: totals.formPOS.net,
                 }}
                 state={state}
               />
             )}
             <tr className="bg-slate-50">
-              <td colSpan={3} className="px-4 py-3 text-sm font-semibold text-slate-900">Sous-total Services & Installation HT</td>
-              <td className="px-4 py-3 text-xs text-right nums text-slate-500">{fmtTND(totals.sfNet, state)}</td>
-              <td className="px-4 py-3 text-right nums font-bold text-blue-700">{fmtEUR(totals.sfNet)}</td>
+              <td colSpan={4} className="px-4 py-3 text-sm font-semibold text-slate-900">
+                Sous-total Services &amp; Installation HT
+              </td>
+              <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+                {fmtTND(totals.sfNet, state)}
+              </td>
+              <td className="px-4 py-3 text-right nums font-bold text-blue-700">
+                {fmtEUR(totals.sfNet)}
+              </td>
             </tr>
           </PFTable>
 
           {/* Totals tree */}
           <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50/50 p-5">
             <div className="font-display text-sm font-semibold text-slate-900 mb-3 uppercase tracking-wider">
-              Total Services & Installation
+              Total Services &amp; Installation
             </div>
             <ul className="text-sm space-y-1.5 text-slate-700 nums font-mono">
               <li className="flex items-center gap-2">
@@ -227,7 +260,9 @@ export default function ProForma() {
           <div className="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 flex items-center justify-between flex-wrap gap-4">
             <div>
               <div className="text-[10px] uppercase tracking-[0.2em] text-blue-100">Total Général</div>
-              <div className="text-xs text-blue-100 mt-0.5">Abonnement mensuel + Services & Installation</div>
+              <div className="text-xs text-blue-100 mt-0.5">
+                Abonnement mensuel + Services &amp; Installation
+              </div>
             </div>
             <div className="text-right">
               <div className="text-xs text-blue-100">HT</div>
@@ -245,7 +280,9 @@ export default function ProForma() {
 
         {/* Accord */}
         <div className="border-t-2 border-dashed border-slate-200 px-10 py-8">
-          <h3 className="font-display font-semibold text-sm uppercase tracking-[0.15em] text-blue-700 mb-4">Bon pour accord</h3>
+          <h3 className="font-display font-semibold text-sm uppercase tracking-[0.15em] text-blue-700 mb-4">
+            Bon pour accord
+          </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div>
               <SignField label="Nom du client / représentant" />
@@ -254,18 +291,21 @@ export default function ProForma() {
               </div>
             </div>
             <div>
-              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-2">Cachet & Signature</div>
+              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-2">
+                Cachet &amp; Signature
+              </div>
               <div className="h-28 rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400 italic">
-                Cachet de l'entreprise & Signature
+                Cachet de l'entreprise &amp; Signature
               </div>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
         <footer className="bg-slate-50 border-t border-slate-200 px-10 py-5 text-xs text-slate-500">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <div><strong className="text-slate-700">CielOo ERP</strong> — La solution cloud pour votre commerce</div>
+            <div>
+              <strong className="text-slate-700">CielOo ERP</strong> — La solution cloud pour votre commerce
+            </div>
             <div>contact@cieloo.com · Assistance 7j/7</div>
           </div>
         </footer>
@@ -274,6 +314,26 @@ export default function ProForma() {
       <div className="h-16" />
     </div>
   );
+}
+
+// ---------- helpers ----------
+function buildModuleRows(totals) {
+  const rows = [];
+  totals.moduleRows.forEach((m) => {
+    rows.push({ ...m, kind: "module" });
+    if (totals.userRow && totals.userRow.hostId === m.id) {
+      rows.push({ ...totals.userRow, kind: "sub" });
+    }
+  });
+  totals.posInstances.forEach((p) => {
+    rows.push({ ...p.mainRow, kind: "module" });
+    if (totals.userRow && totals.userRow.hostId === p.id && !totals.moduleRows.length) {
+      rows.push({ ...totals.userRow, kind: "sub" });
+    }
+    if (p.subRow) rows.push({ ...p.subRow, kind: "sub" });
+    if (p.remiseRow) rows.push({ ...p.remiseRow, kind: "remise" });
+  });
+  return rows;
 }
 
 function Row({ label, value }) {
@@ -320,26 +380,62 @@ function PFTable({ headers, children }) {
   );
 }
 
-function PFRow({ r, sub, state }) {
+function PFRow({ r, state }) {
+  const sub = r.kind === "sub";
+  const isRemise = r.kind === "remise" || r.isRemise;
+  const puStr = r.pu != null ? fmtEUR(r.pu) : "—";
+  const remiseStr = isRemise
+    ? "—"
+    : r.remise > 0
+    ? "−" + fmtEUR(r.remise)
+    : "—";
+  const equiv = fmtTND(Math.abs(r.net || 0), state);
+  const total = isRemise ? "−" + fmtEUR(Math.abs(r.net)) : fmtEUR(r.net);
   return (
-    <tr className={sub ? "bg-slate-50/60" : "bg-white"}>
-      <td className={`px-4 py-2.5 ${sub ? "pl-10 text-xs text-slate-600" : "text-sm font-medium text-slate-900"}`}>
-        {sub && <span className="text-slate-400 mr-1">└</span>}
+    <tr className={isRemise ? "bg-emerald-50/40" : sub ? "bg-slate-50/60" : "bg-white"}>
+      <td
+        className={`px-4 py-2.5 ${
+          sub || isRemise ? "pl-10" : ""
+        } ${sub ? "text-xs text-slate-600" : isRemise ? "text-xs text-emerald-700 font-semibold" : "text-sm font-medium text-slate-900"}`}
+      >
+        {(sub || isRemise) && <span className="text-slate-400 mr-1">└</span>}
         {r.label}
       </td>
-      <td className="px-4 py-2.5 text-sm text-center nums text-slate-700">{r.qty}</td>
-      <td className="px-4 py-2.5 text-sm text-right nums text-slate-700">{fmtEUR(r.pu)}</td>
-      <td className="px-4 py-2.5 text-xs text-right nums text-slate-500">{fmtTND(r.total, state)}</td>
-      <td className="px-4 py-2.5 text-sm text-right nums font-semibold text-slate-900">{fmtEUR(r.total)}</td>
+      <td className="px-4 py-2.5 text-sm text-center nums text-slate-700">{r.qty ?? "—"}</td>
+      <td className="px-4 py-2.5 text-sm text-right nums text-slate-700">{puStr}</td>
+      <td
+        className={`px-4 py-2.5 text-sm text-right nums ${
+          r.remise > 0 && !isRemise ? "text-emerald-700 font-medium" : "text-slate-300"
+        }`}
+      >
+        {remiseStr}
+      </td>
+      <td className="px-4 py-2.5 text-xs text-right nums text-slate-500">
+        {isRemise ? "−" : ""}
+        {equiv}
+      </td>
+      <td
+        className={`px-4 py-2.5 text-sm text-right nums font-semibold ${
+          isRemise ? "text-emerald-700" : "text-slate-900"
+        }`}
+      >
+        {total}
+      </td>
     </tr>
   );
 }
 
 function KV({ k, v, accent }) {
   return (
-    <div className={`rounded-lg border p-3 text-center ${accent ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white"}`}>
+    <div
+      className={`rounded-lg border p-3 text-center ${
+        accent ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white"
+      }`}
+    >
       <div className="text-[10px] uppercase tracking-[0.15em] text-slate-500">{k}</div>
-      <div className={`font-display font-semibold nums mt-1 ${accent ? "text-blue-700" : "text-slate-900"}`}>{v}</div>
+      <div className={`font-display font-semibold nums mt-1 ${accent ? "text-blue-700" : "text-slate-900"}`}>
+        {v}
+      </div>
     </div>
   );
 }

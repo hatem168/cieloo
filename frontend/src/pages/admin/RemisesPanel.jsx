@@ -51,11 +51,11 @@ export default function RemisesPanel() {
           <div className="flex items-center gap-6 text-sm flex-wrap">
             <div>
               <div className="text-slate-500 text-xs">Total brut / mois</div>
-              <div className="font-display font-semibold text-slate-900 nums">{fmtEUR(t.modulesGross)}</div>
+              <div className="font-display font-semibold text-slate-900 nums">{fmtEUR(t.subtotalAfterLineRemises)}</div>
             </div>
             <div>
               <div className="text-slate-500 text-xs">Remise</div>
-              <div className="font-display font-semibold text-emerald-700 nums">−{fmtEUR(t.remiseMensAmt)}</div>
+              <div className="font-display font-semibold text-emerald-700 nums">−{fmtEUR(t.globalRemise)}</div>
             </div>
             <div>
               <div className="text-slate-500 text-xs">Net / mois</div>

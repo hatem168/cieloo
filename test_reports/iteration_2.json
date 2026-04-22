@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend regression for itération 2 (refonte calculs avec remise par ligne + POS multi-enseignes). All 18 critical flows pass: login admin/cieloo2025, ModulesPanel new layout (toggles for gpao/negoce/crm/compta/bi only — POS removed from MODULES_DEF), per-module remise % / € inputs with mutual exclusivity, users count + remise inputs, POS multi-instance section (add/remove/name/caisses/remise), save persists in localStorage 'cieloo_v8' with 'Enregistré avec succès' toast. Recap (Aperçu /admin/apercu) shows 6 columns (Libellé | Qté | PU(€) | Remise | Équiv.(TND) | Total HT) with correct sub-row placement: 'Utilisateurs Négoce' under first module, 'Caisses supplémentaires — {enseigne}' under each POS instance, and green 'Remise POS — {enseigne}' line when instance has remise. Prospect Step 1 toggles only the 5 business modules (no prospect-mod-pos), Step 2 has the new 'Enseignes CielOo POS' section with prospect-pos-add/name/caisses-inc/dec/remove testids, Step 4 reuses RecapTable with same 6 cols. ProForma displays Remise column and enseigne-suffixed sub-rows + 'Remise POS' lines. Calculations verified end-to-end: Négoce 30€ −10% = 27€, CRM 30€ −5€ = 25€, 3 users×10€ −20% = 24€, Carrefour Tunis 3 caisses = 30€+20€ = 50€, Carrefour Sfax 2 caisses −15% = 40€−6€ = 34€ → mensNet = 160€ exactly as displayed. F5 persistence verified (rows + raw v8 JSON identical).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "store.js normalize(): if a previously saved state has posInstances=[], it stays empty (correct), but DEFAULT_STATE creates 1 empty instance — first-time vs returning users will see different POS sections. Acceptable but document in onboarding.",
+    "RecapTable buildRows: userRow.hostId fallback to posInstances[0].id when no business module is active — works but the 'Utilisateurs supplémentaires' label may look odd attached to a POS row; consider hiding userRow when no business module is active.",
+    "ModulesPanel mutual-exclusivity logic only resets the *other* field when the new value > 0; setting both to 0 manually is allowed (harmless). Good.",
+    "Remise inputs accept any % up to 100 and amount unbounded — applyRemise() correctly clamps to brut, so no negative net possible. Good defensive design."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (18/18 critical flows)"},
+  "test_credentials": "admin / cieloo2025 (hardcoded in AppContext, login testids: login-user-input, login-pwd-input, login-submit-btn)",
+  "seed_data_creation": "localStorage cleared at test start to use defaults. Test data: Négoce+CRM activés avec remises 10%/5€, 3 users 20%, 2 instances POS (Carrefour Tunis 3 caisses, Carrefour Sfax 2 caisses 15% remise). Persisted in localStorage 'cieloo_v8'.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Storage key changed from 'cieloo_v7' → 'cieloo_v8'. POS no longer in MODULES_DEF — managed via posInstances array (each item has id/name/caisses/remisePct/remiseAmt). Default state seeds 1 empty POS instance. Login testids: login-user-input/login-pwd-input/login-submit-btn. ModulesPanel testids: mod-toggle-{id}, mod-remise-pct-{id}, mod-remise-amt-{id}, mod-users-count-input, users-remise-pct, users-remise-amt, pos-add-btn, pos-remove-{idx}, pos-name-{idx}, pos-caisses-{idx}, pos-remise-pct-{idx}, pos-remise-amt-{idx}, save-modules-btn, saved-toast. Prospect testids: prospect-mod-{id} (only 5 business modules), prospect-pos-section, prospect-pos-add, prospect-pos-name-{idx}, prospect-pos-caisses-{idx}-inc/-dec/-input, prospect-pos-remove-{idx}. RecapTable: data-testid='recap-table' with 6 columns. Mutex: setting % > 0 zeroes €, and vice-versa.",
+  "rca of the issue": "N/A — no bugs found. Implementation matches the iteration 2 spec exactly: per-line remises, multi-enseigne POS, 6-column recap with Remise column, and cumulative line+global remises. All persistence and calculation paths verified."
+}

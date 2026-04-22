@@ -1,106 +1,113 @@
 import React from "react";
-import { fmtEUR, fmtTND, fmtNumber } from "@/lib/store";
+import { fmtEUR, fmtTND } from "@/lib/store";
 
 /**
- * Recap table — structured per spec:
- *  Modules:
- *   | Libellé          | Qté | PU (€) | Équivalent (TND) | Total |
- *   | Module X         | 1   | 30 €   | .. TND           | 30 €  |
- *   | └ Utilisateurs X | N   | 10 €   | .. TND           | ..    |
+ * Recap table — structure :
+ * Columns: Libellé | Qté | PU (€) | Remise | Équiv. (TND) | Total HT (€)
  *
- *  Formation:
- *   | Formation Back Office  | N½ | PU € | ≈ TND | Total |
- *   | Formation Front Office | N½ | PU € | ≈ TND | Total |
+ * Modules:
+ *   Module Négoce          1    30 €    -         ..TND     30 €
+ *   └ Utilisateurs Négoce  N    10 €    -         ..TND     N×10€
  *
- *  Totals block as a tree (Installation + Formation Back/Front)
+ * POS (multi-enseignes):
+ *   Module POS — Carrefour Tunis     1    30 €    -        ..TND   30 €
+ *   └ Caisses sup. — Carrefour Tunis 2    10 €    -        ..TND   20 €
+ *   └ Remise POS — Carrefour Tunis   -    -       -5 €     ..TND   -5 €
+ *
+ * Formation:
+ *   Formation Back Office      1×½j  120€  -         ..TND    120€
+ *   Formation Front Office     1×½j  90€   -         ..TND    90€
  */
 export default function RecapTable({ state, totals }) {
   const sym = state.currency.sym;
 
-  const row = (r) => {
-    const equiv = fmtTND(r.total, state);
+  const rowCell = (r) => {
+    const puStr = r.pu != null ? fmtEUR(r.pu) : "—";
+    const remStr =
+      r.isRemise
+        ? <span className="text-emerald-700 font-semibold">−{fmtEUR(r.remise)}</span>
+        : r.remise > 0
+        ? <span className="text-emerald-700 font-medium">−{fmtEUR(r.remise)}</span>
+        : <span className="text-slate-300">—</span>;
+    const totalAmount = r.isRemise ? r.net : r.net;
+    const equiv = fmtTND(Math.abs(totalAmount), state);
     return (
-      <tr key={r.key} className={r.sub ? "bg-slate-50/60" : "bg-white"}>
-        <td className={`px-4 py-3 ${r.sub ? "pl-10 relative" : ""}`}>
-          {r.sub && (
-            <span
-              className="absolute left-4 top-0 bottom-1/2 border-l border-slate-300 w-px"
-              aria-hidden
-            />
+      <tr key={r.key} className={r.sub ? "bg-slate-50/60" : r.isRemise ? "bg-emerald-50/40" : "bg-white"}>
+        <td className={`px-4 py-3 ${r.sub || r.isRemise ? "pl-10 relative" : ""}`}>
+          {(r.sub || r.isRemise) && (
+            <>
+              <span className="absolute left-4 top-0 bottom-1/2 border-l border-slate-300 w-px" aria-hidden />
+              <span className="absolute left-4 top-1/2 border-t border-slate-300 w-4 h-px" aria-hidden />
+            </>
           )}
-          {r.sub && (
-            <span
-              className="absolute left-4 top-1/2 border-t border-slate-300 w-4 h-px"
-              aria-hidden
-            />
-          )}
-          <div className={`${r.sub ? "text-xs text-slate-600" : "text-sm font-semibold text-slate-900"}`}>
+          <div
+            className={`${
+              r.sub || r.isRemise
+                ? "text-xs " + (r.isRemise ? "text-emerald-700 font-semibold" : "text-slate-600")
+                : "text-sm font-semibold text-slate-900"
+            }`}
+          >
             {r.label}
           </div>
-          {r.hint && <div className="text-[11px] text-slate-500 mt-0.5">{r.hint}</div>}
         </td>
-        <td className="px-4 py-3 text-sm text-center nums text-slate-700">{r.qty}</td>
-        <td className="px-4 py-3 text-sm text-right nums text-slate-700">{fmtEUR(r.pu)}</td>
-        <td className="px-4 py-3 text-xs text-right nums text-slate-500">{equiv}</td>
-        <td className="px-4 py-3 text-sm text-right nums font-semibold text-slate-900">{fmtEUR(r.total)}</td>
+        <td className="px-4 py-3 text-sm text-center nums text-slate-700">
+          {r.qty ?? "—"}
+        </td>
+        <td className="px-4 py-3 text-sm text-right nums text-slate-700">{puStr}</td>
+        <td className="px-4 py-3 text-sm text-right nums">{remStr}</td>
+        <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+          {r.isRemise ? "−" : ""}
+          {equiv}
+        </td>
+        <td
+          className={`px-4 py-3 text-sm text-right nums font-semibold ${
+            r.isRemise ? "text-emerald-700" : "text-slate-900"
+          }`}
+        >
+          {r.isRemise ? "−" : ""}
+          {fmtEUR(Math.abs(totalAmount))}
+        </td>
       </tr>
     );
   };
 
-  // Build the Modules rows (with user/caisse sub-rows inserted after their host)
+  // Build modules rows (modules + user sub-row after first, + POS instances)
   const modulesRows = [];
-  const allMods = [
-    ...totals.moduleRows,
-    ...(totals.posRow ? [totals.posRow] : []),
-  ];
-  allMods.forEach((m) => {
-    modulesRows.push({
-      key: "mod-" + m.id,
-      label: m.label,
-      qty: m.qty,
-      pu: m.pu,
-      total: m.total,
-    });
-    if (totals.userSubRow && totals.userSubRow.hostId === m.id) {
-      modulesRows.push({
-        key: "users-" + m.id,
-        sub: true,
-        label: totals.userSubRow.label,
-        qty: totals.userSubRow.qty,
-        pu: totals.userSubRow.pu,
-        total: totals.userSubRow.total,
-      });
-    }
-    if (totals.caisseSubRow && totals.caisseSubRow.hostId === m.id) {
-      modulesRows.push({
-        key: "caisse-" + m.id,
-        sub: true,
-        label: totals.caisseSubRow.label,
-        qty: totals.caisseSubRow.qty,
-        pu: totals.caisseSubRow.pu,
-        total: totals.caisseSubRow.total,
-      });
+  totals.moduleRows.forEach((m) => {
+    modulesRows.push({ key: "m-" + m.id, ...m });
+    if (totals.userRow && totals.userRow.hostId === m.id) {
+      modulesRows.push({ key: "u-" + m.id, sub: true, ...totals.userRow });
     }
   });
+  totals.posInstances.forEach((p) => {
+    modulesRows.push({ key: "p-main-" + p.id, ...p.mainRow });
+    if (totals.userRow && totals.userRow.hostId === p.id && !totals.moduleRows.length) {
+      modulesRows.push({ key: "u-" + p.id, sub: true, ...totals.userRow });
+    }
+    if (p.subRow) modulesRows.push({ key: "p-sub-" + p.id, sub: true, ...p.subRow });
+    if (p.remiseRow) modulesRows.push({ key: "p-rem-" + p.id, ...p.remiseRow });
+  });
 
-  // Formation rows
+  // Formation rows (reused)
   const formationRows = [];
   if (totals.formBO?.visible) {
     formationRows.push({
-      key: "form-bo",
+      key: "formBO",
       label: totals.formBO.titre,
       qty: totals.formBO.qty + " × ½ j",
       pu: totals.formBO.prix,
-      total: totals.formBO.net,
+      remise: totals.formBO.rem,
+      net: totals.formBO.net,
     });
   }
   if (totals.formPOS?.visible) {
     formationRows.push({
-      key: "form-pos",
+      key: "formPOS",
       label: totals.formPOS.titre,
       qty: totals.formPOS.qty + " × ½ j",
       pu: totals.formPOS.prix,
-      total: totals.formPOS.net,
+      remise: totals.formPOS.rem,
+      net: totals.formPOS.net,
     });
   }
 
@@ -111,70 +118,62 @@ export default function RecapTable({ state, totals }) {
       <table className="w-full">
         <thead>
           <tr className="bg-slate-50">
-            <th className="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Libellé</th>
-            <th className="px-4 py-3 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 w-24">Qté</th>
-            <th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 w-28">PU (€)</th>
-            <th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 w-36">Équivalent ({sym})</th>
-            <th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 w-32">Total</th>
+            <Th className="text-left">Libellé</Th>
+            <Th className="text-center w-20">Qté</Th>
+            <Th className="text-right w-24">PU (€)</Th>
+            <Th className="text-right w-28">Remise</Th>
+            <Th className="text-right w-32">Équiv. ({sym})</Th>
+            <Th className="text-right w-32">Total HT</Th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {/* Modules section */}
-          <tr>
-            <td colSpan={5} className="px-4 py-2 bg-slate-100/70 text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-700">
-              Modules — Abonnement mensuel HT
-            </td>
-          </tr>
+          <SectionRow colSpan={6}>Modules — Abonnement mensuel HT</SectionRow>
           {modulesRows.length === 0 && (
-            <tr>
-              <td colSpan={5} className="px-4 py-4 text-center text-sm text-slate-400 italic">
-                Aucun module sélectionné
-              </td>
-            </tr>
+            <EmptyRow colSpan={6}>Aucun module sélectionné</EmptyRow>
           )}
-          {modulesRows.map(row)}
+          {modulesRows.map(rowCell)}
 
-          {totals.remiseMensAmt > 0 && (
-            <tr>
-              <td className="px-4 py-2.5 text-sm text-emerald-700 font-medium">
-                Remise abonnement ({state.rMensPct ? state.rMensPct + "%" : "montant"})
+          {totals.globalRemise > 0 && (
+            <tr className="bg-emerald-50/40">
+              <td className="px-4 py-2.5 text-sm text-emerald-700 font-medium" colSpan={3}>
+                Remise globale abonnement ({state.rMensPct ? state.rMensPct + "%" : "montant"})
               </td>
-              <td />
-              <td />
-              <td className="px-4 py-2.5 text-xs text-right nums text-emerald-600">−{fmtTND(totals.remiseMensAmt, state)}</td>
-              <td className="px-4 py-2.5 text-sm text-right nums font-semibold text-emerald-700">−{fmtEUR(totals.remiseMensAmt)}</td>
+              <td className="px-4 py-2.5 text-sm text-right nums text-emerald-700 font-semibold">
+                −{fmtEUR(totals.globalRemise)}
+              </td>
+              <td className="px-4 py-2.5 text-xs text-right nums text-emerald-700">
+                −{fmtTND(totals.globalRemise, state)}
+              </td>
+              <td className="px-4 py-2.5 text-sm text-right nums font-semibold text-emerald-700">
+                −{fmtEUR(totals.globalRemise)}
+              </td>
             </tr>
           )}
+
           <tr className="bg-slate-50">
-            <td className="px-4 py-3 text-sm font-semibold text-slate-900" colSpan={3}>
+            <td className="px-4 py-3 text-sm font-semibold text-slate-900" colSpan={4}>
               Sous-total Abonnement mensuel HT
             </td>
-            <td className="px-4 py-3 text-xs text-right nums text-slate-500">{fmtTND(totals.mensNet, state)}</td>
+            <td className="px-4 py-3 text-xs text-right nums text-slate-500">
+              {fmtTND(totals.mensNet, state)}
+            </td>
             <td className="px-4 py-3 text-right nums font-bold text-blue-700">
-              {fmtEUR(totals.mensNet)}<span className="text-xs text-slate-500 font-normal"> / mois</span>
+              {fmtEUR(totals.mensNet)}
+              <span className="text-xs text-slate-500 font-normal"> / mois</span>
             </td>
           </tr>
 
-          {/* Formation section */}
-          <tr>
-            <td colSpan={5} className="px-4 py-2 bg-slate-100/70 text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-700">
-              Formation — Prestations uniques
-            </td>
-          </tr>
+          {/* Formation */}
+          <SectionRow colSpan={6}>Formation — Prestations uniques</SectionRow>
           {formationRows.length === 0 && (
-            <tr>
-              <td colSpan={5} className="px-4 py-4 text-center text-sm text-slate-400 italic">
-                Aucune formation activée
-              </td>
-            </tr>
+            <EmptyRow colSpan={6}>Aucune formation activée</EmptyRow>
           )}
-          {formationRows.map(row)}
+          {formationRows.map((r) => rowCell({ ...r, key: r.key }))}
         </tbody>
 
-        {/* Totals tree */}
         <tfoot className="bg-slate-50">
           <tr>
-            <td colSpan={5} className="px-4 py-4">
+            <td colSpan={6} className="px-4 py-4">
               <TotalsTree state={state} totals={totals} installation={installation} />
             </td>
           </tr>
@@ -184,11 +183,44 @@ export default function RecapTable({ state, totals }) {
   );
 }
 
+function Th({ children, className = "" }) {
+  return (
+    <th
+      className={`px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 ${className}`}
+    >
+      {children}
+    </th>
+  );
+}
+
+function SectionRow({ children, colSpan }) {
+  return (
+    <tr>
+      <td
+        colSpan={colSpan}
+        className="px-4 py-2 bg-slate-100/70 text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-700"
+      >
+        {children}
+      </td>
+    </tr>
+  );
+}
+
+function EmptyRow({ children, colSpan }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="px-4 py-4 text-center text-sm text-slate-400 italic">
+        {children}
+      </td>
+    </tr>
+  );
+}
+
 function TotalsTree({ state, totals, installation }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5" data-testid="totals-tree">
       <div className="font-display text-sm font-semibold text-slate-900 mb-3 tracking-tight">
-        TOTAL SERVICES & INSTALLATION
+        TOTAL SERVICES &amp; INSTALLATION
       </div>
       <ul className="text-sm space-y-1.5 text-slate-700 font-mono nums">
         <li className="flex items-center gap-2">
@@ -231,7 +263,7 @@ function TotalsTree({ state, totals, installation }) {
       <div className="flex items-center justify-between gap-4 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-4 text-white">
         <div>
           <div className="text-[10px] uppercase tracking-[0.2em] text-blue-100">Total Général HT</div>
-          <div className="text-xs text-blue-100 mt-0.5">Abonnement + Services & Installation</div>
+          <div className="text-xs text-blue-100 mt-0.5">Abonnement + Services &amp; Installation</div>
         </div>
         <div className="text-right">
           <div className="font-display text-2xl font-bold nums">{fmtEUR(totals.grandNet)}</div>
@@ -250,9 +282,15 @@ function TotalsTree({ state, totals, installation }) {
 
 function KV({ k, v, accent }) {
   return (
-    <div className={`rounded-lg border p-3 ${accent ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white"}`}>
+    <div
+      className={`rounded-lg border p-3 ${accent ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white"}`}
+    >
       <div className="text-[10px] uppercase tracking-[0.15em] text-slate-500">{k}</div>
-      <div className={`font-display font-semibold nums mt-1 ${accent ? "text-blue-700" : "text-slate-900"}`}>{v}</div>
+      <div
+        className={`font-display font-semibold nums mt-1 ${accent ? "text-blue-700" : "text-slate-900"}`}
+      >
+        {v}
+      </div>
     </div>
   );
 }
