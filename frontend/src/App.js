@@ -11,6 +11,7 @@ import TVAPanel from "@/pages/admin/TVAPanel";
 import RemisesPanel from "@/pages/admin/RemisesPanel";
 import DevisesPanel from "@/pages/admin/DevisesPanel";
 import ApercuPanel from "@/pages/admin/ApercuPanel";
+import DevisList from "@/pages/admin/DevisList";
 import Prospect from "@/pages/Prospect";
 import ProForma from "@/pages/ProForma";
 
@@ -36,7 +37,8 @@ export default function App() {
               </RequireAuth>
             }
           >
-            <Route index element={<Navigate to="client" replace />} />
+            <Route index element={<Navigate to="devis" replace />} />
+            <Route path="devis" element={<DevisList />} />
             <Route path="client" element={<ClientPanel />} />
             <Route path="contrat" element={<ContratPanel />} />
             <Route path="modules" element={<ModulesPanel />} />

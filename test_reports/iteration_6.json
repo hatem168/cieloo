@@ -1,0 +1,45 @@
+{
+  "summary": "Comprehensive frontend testing of Iteration 6 multi-devis archive feature. All 18 functional/UX requirements validated: login redirect, sidebar nav, active-devis label, DevisList table + search + status filters, create/open/duplicate/delete with confirmation modal, status changes (brouillon/envoye/signe), data isolation between devis, auto-switch on delete-active, F5 persistence in cieloo_v12, migration from cieloo_v11, total HT/mois consistency.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "store.js (710 lines) is approaching the 700-line soft limit — consider splitting archive layer (loadArchive/save/create/duplicate/delete) into a separate /lib/archive.js for maintainability.",
+    "AppContext.commitDraft has a stale-closure pattern (`useCallback([draft])` rebuilds the function on every keystroke). Works, but could be replaced by a functional setState to reduce re-renders.",
+    "ClientPanel uses Enregistrer commit pattern — the 'devis-new-btn' navigates to /admin/client but the underlying draft useEffect re-syncs from new active state immediately. This is correct but worth a comment in code.",
+    "In DevisList.jsx, StatusBadge <select> uses `onClick={(e) => e.stopPropagation()}` which is fine, but consider also `onChange={(e) => { e.stopPropagation(); onChange(e.target.value); }}` for safety in nested handlers.",
+    "deleteDevisIn pushes the fresh devis at the END of `list` (`list.push`) when archive becomes empty — inconsistent with createDevis which prepends. Minor UX nit."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "100% (18/18 critical checks)"},
+  "test_credentials": "admin / cieloo2025 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Test created 2 devis (CLIENT_A_SARL, CLIENT_B_SAS) + 1 duplicate (DUP_OF_A) + simulated cieloo_v11 legacy migration (LEGACY_CLIENT). All data is in localStorage — no backend persistence.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Storage key is cieloo_v12. Multi-devis archive: { activeId, list: [{id,clientName,numero,status,date,contractName,monthlyNet,grandNet,modulesCount,...}], data: {[id]: fullState} }. Fiche Client uses a draft+Enregistrer commit pattern — automated tests must click 'Enregistrer' (button by role) after each fill to persist into the archive. Switching active devis fires useEffect that re-syncs draft from archive.data[activeId]. Test creds: admin/cieloo2025.",
+  "validated_requirements": [
+    "Post-login redirect → /admin/devis",
+    "Sidebar Historique → 'Mes Devis' (nav-devis) on top",
+    "Header active-devis-label shows clientName + numero",
+    "DevisList columns + search input + 4 status filter pills",
+    "devis-new-btn creates fresh devis & switches & navigates /admin/client",
+    "Modifying Fiche Client + saving updates clientName in list & header",
+    "open-{id} restores full state (raison verified after switch)",
+    "dup-{id} clones with same data; editing duplicate does NOT mutate original",
+    "pf-{id} switches active + navigates /proforma",
+    "del-{id} opens confirm-delete-modal with confirm-cancel-btn + confirm-delete-btn",
+    "Deleting active devis auto-switches to remaining one",
+    "status-{id} dropdown persists (brouillon/envoye/signe)",
+    "filter-envoye correctly narrows the list",
+    "Search case-insensitive on clientName",
+    "F5 reload preserves activeId, list, statuses, full data",
+    "Migration from cieloo_v11 creates 1 entry with normalized state",
+    "monthlyNet in list matches computeTotals output (gpao=30 verified)",
+    "Switching active devis updates editor inputs to new devis values"
+  ]
+}

@@ -14,10 +14,14 @@ import {
   ExternalLink,
   Settings,
   Sparkles,
+  FolderOpen,
 } from "lucide-react";
 
 const NAV = [
-  { section: "Client", items: [
+  { section: "Historique", items: [
+    { to: "/admin/devis", label: "Mes Devis", icon: FolderOpen, testid: "nav-devis" },
+  ]},
+  { section: "Offre en cours", items: [
     { to: "/admin/client", label: "Fiche Client", icon: Building2, testid: "nav-client" },
     { to: "/admin/contrat", label: "Contrat & Offre", icon: FileText, testid: "nav-contrat" },
   ]},
@@ -34,8 +38,9 @@ const NAV = [
 ];
 
 export default function AdminLayout() {
-  const { logout, auth } = useApp();
+  const { logout, auth, state, devisList, activeId } = useApp();
   const navigate = useNavigate();
+  const activeEntry = devisList.find((d) => d.id === activeId);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-50">
@@ -104,11 +109,32 @@ export default function AdminLayout() {
 
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         <header className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-8 shrink-0 print:hidden">
-          <div className="flex items-center gap-3">
-            <Settings size={16} className="text-slate-400" />
-            <span className="text-sm font-medium text-slate-700">Back-office commercial</span>
+          <div className="flex items-center gap-3 min-w-0">
+            <Settings size={16} className="text-slate-400 shrink-0" />
+            <span className="text-sm font-medium text-slate-700 shrink-0">Back-office commercial</span>
+            {activeEntry && (
+              <div className="hidden md:flex items-center gap-2 pl-4 ml-2 border-l border-slate-200 min-w-0">
+                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.15em] shrink-0">Devis en cours</span>
+                <span
+                  className="text-sm font-semibold text-slate-900 truncate max-w-[240px]"
+                  data-testid="active-devis-label"
+                >
+                  {activeEntry.clientName || "Sans nom"}
+                </span>
+                <span className="text-xs text-slate-400 font-mono shrink-0">
+                  {activeEntry.numero}
+                </span>
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate("/admin/devis")}
+              data-testid="header-devis-list-btn"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <FolderOpen size={12} /> Mes Devis
+            </button>
             <span className="text-xs text-slate-400">Session</span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
               <Sparkles size={12} /> {auth || "admin"}

@@ -10,12 +10,12 @@ export default function Login() {
   const [pwd, setPwd] = useState("");
   const [err, setErr] = useState(false);
 
-  if (auth) return <Navigate to="/admin/client" replace />;
+  if (auth) return <Navigate to="/admin/devis" replace />;
 
   const submit = (e) => {
     e.preventDefault();
     if (login(user.trim(), pwd)) {
-      navigate("/admin/client");
+      navigate("/admin/devis");
     } else {
       setErr(true);
       setTimeout(() => setErr(false), 3000);

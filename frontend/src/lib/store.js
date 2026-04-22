@@ -124,27 +124,228 @@ export const DEFAULT_STATE = {
   currency: { code: "TND", sym: "TND", taux: 3.4, name: "Dinar Tunisien" },
 };
 
-const STORAGE_KEY = "cieloo_v11";
-const LEGACY_KEYS = ["cieloo_v10", "cieloo_v9", "cieloo_v8", "cieloo_v7"];
+const STORAGE_KEY = "cieloo_v12";
+const LEGACY_KEYS = ["cieloo_v11", "cieloo_v10", "cieloo_v9", "cieloo_v8", "cieloo_v7"];
 
-export function loadState() {
+// ---------- Archive (multi-devis) layer ----------
+// Structure : { activeId, list: [{id, updatedAt, status}], data: { [id]: state } }
+
+const STATUSES = ["brouillon", "envoye", "signe"];
+
+function newDevisId() {
+  return "devis_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function freshDevisState() {
+  const s = deepClone(DEFAULT_STATE);
+  s.contrat.numero = autoNumero();
+  s.contrat.date = todayISO();
+  return s;
+}
+
+function ensureIndex(archive) {
+  archive.list = (archive.list || []).map((it) => {
+    const st = archive.data[it.id];
+    if (!st) return it;
+    return { ...it, ...extractIndex(st) };
+  });
+  return archive;
+}
+
+function extractIndex(state) {
+  const t = computeTotals(state);
+  return {
+    clientName:
+      (state.client?.raison || state.client?.enseigne || "").trim() || "Sans nom",
+    numero: state.contrat?.numero || "",
+    date: state.contrat?.date || "",
+    contractName: state.contrat?.nom || "",
+    monthlyNet: t.mensNet,
+    grandNet: t.grandNet,
+    modulesCount:
+      Object.values(state.modules || {}).filter((m) => m?.active).length +
+      (state.posInstances?.length || 0),
+    updatedAt: Date.now(),
+  };
+}
+
+export function loadArchive() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalize(JSON.parse(raw));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.data && parsed.activeId) {
+        // Normalize each state in archive
+        const data = {};
+        Object.keys(parsed.data).forEach((k) => {
+          data[k] = normalize(parsed.data[k]);
+        });
+        return ensureIndex({
+          activeId: parsed.activeId,
+          list: parsed.list || [],
+          data,
+        });
+      }
+    }
+    // Migration from single-devis legacy keys
     for (const k of LEGACY_KEYS) {
       const legacy = localStorage.getItem(k);
       if (legacy) {
         try {
-          return normalize(JSON.parse(legacy));
+          const st = normalize(JSON.parse(legacy));
+          const id = newDevisId();
+          const archive = {
+            activeId: id,
+            list: [{ id, status: "brouillon", createdAt: Date.now(), ...extractIndex(st) }],
+            data: { [id]: st },
+          };
+          saveArchive(archive);
+          return archive;
         } catch (e) {
           /* ignore */
         }
       }
     }
-    return deepClone(DEFAULT_STATE);
+    // Fresh
+    const id = newDevisId();
+    const st = freshDevisState();
+    const archive = {
+      activeId: id,
+      list: [{ id, status: "brouillon", createdAt: Date.now(), ...extractIndex(st) }],
+      data: { [id]: st },
+    };
+    saveArchive(archive);
+    return archive;
   } catch (e) {
-    return deepClone(DEFAULT_STATE);
+    const id = newDevisId();
+    const st = freshDevisState();
+    return {
+      activeId: id,
+      list: [{ id, status: "brouillon", createdAt: Date.now(), ...extractIndex(st) }],
+      data: { [id]: st },
+    };
   }
+}
+
+export function saveArchive(archive) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+// Upsert active state + refresh index entry
+export function updateActiveState(archive, nextState) {
+  const id = archive.activeId;
+  const data = { ...archive.data, [id]: nextState };
+  const list = archive.list.map((it) =>
+    it.id === id ? { ...it, ...extractIndex(nextState) } : it
+  );
+  const next = { ...archive, data, list };
+  saveArchive(next);
+  return next;
+}
+
+export function createDevis(archive) {
+  const id = newDevisId();
+  const st = freshDevisState();
+  const entry = { id, status: "brouillon", createdAt: Date.now(), ...extractIndex(st) };
+  const next = {
+    activeId: id,
+    list: [entry, ...archive.list],
+    data: { ...archive.data, [id]: st },
+  };
+  saveArchive(next);
+  return next;
+}
+
+export function duplicateDevisIn(archive, sourceId) {
+  const src = archive.data[sourceId];
+  if (!src) return archive;
+  const clone = deepClone(src);
+  const oldName = clone.contrat?.nom || "";
+  clone.contrat = {
+    ...clone.contrat,
+    numero: autoNumero(),
+    date: todayISO(),
+    nom: oldName ? oldName + " (copie)" : "Copie d'une offre",
+  };
+  const id = newDevisId();
+  const entry = { id, status: "brouillon", createdAt: Date.now(), ...extractIndex(clone) };
+  const next = {
+    activeId: id,
+    list: [entry, ...archive.list],
+    data: { ...archive.data, [id]: clone },
+  };
+  saveArchive(next);
+  return next;
+}
+
+export function switchDevisIn(archive, id) {
+  if (!archive.data[id]) return archive;
+  const next = { ...archive, activeId: id };
+  saveArchive(next);
+  return next;
+}
+
+export function deleteDevisIn(archive, id) {
+  const list = archive.list.filter((it) => it.id !== id);
+  const data = { ...archive.data };
+  delete data[id];
+  let activeId = archive.activeId;
+  if (activeId === id) {
+    activeId = list[0]?.id;
+    if (!activeId) {
+      // No devis left: create a fresh one
+      const nid = newDevisId();
+      const st = freshDevisState();
+      list.push({ id: nid, status: "brouillon", createdAt: Date.now(), ...extractIndex(st) });
+      data[nid] = st;
+      activeId = nid;
+    }
+  }
+  const next = { activeId, list, data };
+  saveArchive(next);
+  return next;
+}
+
+export function setDevisStatus(archive, id, status) {
+  if (!STATUSES.includes(status)) return archive;
+  const list = archive.list.map((it) => (it.id === id ? { ...it, status } : it));
+  const next = { ...archive, list };
+  saveArchive(next);
+  return next;
+}
+
+export function getActiveState(archive) {
+  return archive.data[archive.activeId] || freshDevisState();
+}
+
+export const STATUS_LABELS = {
+  brouillon: "Brouillon",
+  envoye: "Envoyé",
+  signe: "Signé",
+};
+
+export const STATUS_TONES = {
+  brouillon: "bg-slate-100 text-slate-700 border-slate-200",
+  envoye: "bg-blue-50 text-blue-700 border-blue-200",
+  signe: "bg-emerald-50 text-emerald-700 border-emerald-200",
+};
+
+// Backward-compatible helpers (used before multi-devis)
+export function loadState() {
+  return getActiveState(loadArchive());
+}
+
+export function saveState(state) {
+  const arch = loadArchive();
+  saveArchive(updateActiveState(arch, state));
+}
+
+export function resetState() {
+  localStorage.removeItem(STORAGE_KEY);
 }
 
 function normalize(parsed) {
@@ -234,14 +435,6 @@ function normalize(parsed) {
     s.sf = parsed.sf.map((l, i) => ({ ...s.sf[i], ...l }));
   }
   return s;
-}
-
-export function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-export function resetState() {
-  localStorage.removeItem(STORAGE_KEY);
 }
 
 function deepClone(o) {

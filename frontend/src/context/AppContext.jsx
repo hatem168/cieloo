@@ -1,20 +1,31 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
-import { loadState, saveState, DEFAULT_STATE, computeTotals } from "@/lib/store";
+import {
+  loadArchive,
+  updateActiveState,
+  createDevis,
+  switchDevisIn,
+  duplicateDevisIn,
+  deleteDevisIn,
+  setDevisStatus,
+  saveArchive,
+  computeTotals,
+  DEFAULT_STATE,
+} from "@/lib/store";
 
 const AppCtx = createContext(null);
 
 export function AppProvider({ children }) {
-  // Persisted state
-  const [state, setState] = useState(() => loadState());
-  // Draft state (editable, separate so users can cancel/discard before save)
-  const [draft, setDraft] = useState(() => loadState());
-  // Auth
+  const [archive, setArchive] = useState(() => loadArchive());
+  const [draft, setDraft] = useState(() => archive.data[archive.activeId] || JSON.parse(JSON.stringify(DEFAULT_STATE)));
   const [auth, setAuth] = useState(() => sessionStorage.getItem("cieloo_auth") || null);
 
-  // Keep draft in sync when state changes (e.g. full reset)
+  const state = archive.data[archive.activeId];
+
+  // When active devis switches (or archive replaced), re-sync draft
   useEffect(() => {
-    setDraft(JSON.parse(JSON.stringify(state)));
-  }, [state]);
+    const active = archive.data[archive.activeId];
+    if (active) setDraft(JSON.parse(JSON.stringify(active)));
+  }, [archive.activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = useCallback((user, pwd) => {
     const USERS = { admin: "cieloo2025", commercial: "cieloo2025" };
@@ -32,40 +43,53 @@ export function AppProvider({ children }) {
   }, []);
 
   const updateDraft = useCallback((patch) => {
-    setDraft((prev) =>
-      typeof patch === "function" ? patch(prev) : { ...prev, ...patch }
-    );
+    setDraft((prev) => (typeof patch === "function" ? patch(prev) : { ...prev, ...patch }));
   }, []);
 
   const commitDraft = useCallback(() => {
-    setState((prev) => {
-      const next = { ...prev, ...draft };
-      saveState(next);
-      return next;
-    });
+    setArchive((prev) => updateActiveState(prev, draft));
   }, [draft]);
 
-  const commitPartial = useCallback((partial) => {
-    setState((prev) => {
-      const next = { ...prev, ...partial };
-      saveState(next);
-      return next;
-    });
-    setDraft((prev) => ({ ...prev, ...partial }));
-  }, []);
+  const commitPartial = useCallback(
+    (partial) => {
+      setArchive((prev) => updateActiveState(prev, { ...prev.data[prev.activeId], ...partial }));
+      setDraft((prev) => ({ ...prev, ...partial }));
+    },
+    []
+  );
 
   const resetAll = useCallback(() => {
-    localStorage.removeItem("cieloo_v7");
-    const fresh = JSON.parse(JSON.stringify(DEFAULT_STATE));
-    setState(fresh);
-    setDraft(fresh);
+    localStorage.removeItem("cieloo_v12");
+    const fresh = loadArchive();
+    setArchive(fresh);
   }, []);
 
-  // Computed totals from committed state
-  const totals = useMemo(() => computeTotals(state), [state]);
+  // --- Archive (multi-devis) actions ---
+  const newDevis = useCallback(() => {
+    setArchive((prev) => createDevis(prev));
+  }, []);
+
+  const switchDevis = useCallback((id) => {
+    setArchive((prev) => switchDevisIn(prev, id));
+  }, []);
+
+  const duplicateDevis = useCallback((id) => {
+    setArchive((prev) => duplicateDevisIn(prev, id));
+  }, []);
+
+  const removeDevis = useCallback((id) => {
+    setArchive((prev) => deleteDevisIn(prev, id));
+  }, []);
+
+  const changeStatus = useCallback((id, status) => {
+    setArchive((prev) => setDevisStatus(prev, id, status));
+  }, []);
+
+  const totals = useMemo(() => computeTotals(state || DEFAULT_STATE), [state]);
   const draftTotals = useMemo(() => computeTotals(draft), [draft]);
 
   const value = {
+    // Legacy API (unchanged)
     state,
     draft,
     updateDraft,
@@ -77,6 +101,15 @@ export function AppProvider({ children }) {
     auth,
     login,
     logout,
+    // Multi-devis API
+    archive,
+    activeId: archive.activeId,
+    devisList: archive.list,
+    newDevis,
+    switchDevis,
+    duplicateDevis,
+    removeDevis,
+    changeStatus,
   };
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
