@@ -52,8 +52,20 @@ Refonte du module "Gestion des Devis" : ajout d'un bouton Enregistrer explicite 
 - [x] Migration auto `localStorage v8 → v9` : `caisses` → `caissesSup = max(0, caisses-1)`, `users.count` global → distribué au premier module actif
 - [x] Récapitulatif mis à jour : sous-lignes "Utilisateurs supp. — {Module}" par module, ligne principale POS renommée "Module POS — {enseigne} — Caisse principale"
 
+### Itération 4 (22/04/2026) — Flexibilité tarifaire maximale + Clause légale + Observations
+- [x] **Prix forçable par ligne** (4 lignes désormais ajustables individuellement) :
+   - Module : `mod-price-{id}` (default pModule)
+   - Users supp par module : `mod-user-price-{id}` (default pUser)
+   - POS Caisse Principale : `pos-main-price-{idx}` (default pCaisse1)
+   - POS Caisses supp : `pos-sup-price-{idx}` (default pCaisseN)
+- [x] **Remises bidirectionnelles %/€** (`<RemisePair />`) sur CHAQUE ligne : saisir 10% sur 60€ affiche "6€" calculé ; saisir 5€ affiche "8.33%" calculé. Vérifié arithmétiquement par l'agent de test.
+- [x] **Clause contractuelle 36 mois** (constante `LEGAL_CLAUSE`) affichée dans un encadré sur tous les Pro Forma + mention manuscrite "Lu et approuvé — Bon pour commande ferme et irrévocable pour 36 mois"
+- [x] **Zone Observations** (`contrat-observations-input`, textarea multi-lignes) dans Contrat & Offre, affichée en bas du Pro Forma (encadré ambre) uniquement si non vide
+- [x] Migration auto `localStorage v9 → v10` : `posInstances[i].remisePct/Amt` → `mainRemisePct/mainRemiseAmt`
+- [x] Colonne Remise du récapitulatif remplie directement par ligne (plus de sous-ligne séparée "Remise POS — enseigne")
+
 ### Tests
-- Itération 3 : 18/18 flows OK (`/app/test_reports/iteration_3.json`) — 1 bug trouvé et corrigé par testing agent (affichage NaN caisses dans ProForma)
+- Itération 4 : 8/8 batches OK (100%) — [iteration_4.json](/app/test_reports/iteration_4.json). Aucun bug trouvé.
 
 ## Backlog / Améliorations à venir (confirmé par utilisateur)
 - **Historique Multi-devis** : liste des offres par client, sélecteur, recherche (nécessite backend FastAPI + MongoDB)
