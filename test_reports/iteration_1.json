@@ -1,0 +1,28 @@
+{
+  "summary": "Comprehensive frontend testing of CielOo Devis SPA. All 18 critical flows passed: login, all 7 admin save panels (Client/Contrat/Modules/Tarifs/TVA/Remises/Devises), Aperçu+RecapTable, full Prospect wizard (4 steps with steppers + module toggles + formation qty), ProForma print/pdf buttons, localStorage persistence after F5, and logout. Toast 'Enregistré avec succès' appears on save. POS caisses input correctly conditional on POS module. Recap structure verified visually: modules with user sub-row placed directly under the first business module (Négoce), POS with caisses sub-row, Formation BO/Front Office split, TotalsTree arborescence (Installation + Formation > Back/Front Office) and Total Général bloc bleu all rendered as specified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ProForma /proforma", "issues": ["In the Pro Forma modules table, both sub-rows (Utilisateurs Négoce and Caisses supplémentaires) appear grouped at the bottom AFTER all modules, instead of being placed directly under their host module like in the Aperçu/Prospect recap. The Aperçu page renders the structure correctly (Utilisateurs Négoce right below Module Négoce). Recommend aligning ProForma module table layout with RecapTable component to maintain spec consistency."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Minor/cosmetic) Align ProForma modules table sub-row placement with the RecapTable spec — sub-rows should appear directly beneath their host module, not at the end of the list."
+  ],
+  "critical_code_review_comments": [
+    "AppContext.jsx line 16: useEffect resets draft on every state change — could overwrite user edits if commitPartial is called from another panel; current flow works but is fragile.",
+    "Prospect.jsx auto-commits draft every 400ms via debounced effect — this means leaving Prospect view persists changes even without explicit save (intentional but worth documenting).",
+    "store.js loadState uses shallow merge for top-level keys; future schema additions for nested objects beyond client/contrat/modules/currency/sf will not be merged with defaults."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (18/18 critical flows)"},
+  "test_credentials": "admin / cieloo2025 (hardcoded in AppContext)",
+  "seed_data_creation": "Used TEST_RAISON_SARL / TEST_ENSEIGNE / test@cieloo.com persisted in localStorage key 'cieloo_v7' during testing.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All admin Save buttons follow naming pattern data-testid='save-{panel}-btn' (set via SaveBar testid prop + '-btn' suffix in UI.jsx). Toast: data-testid='saved-toast'. Persistence key: localStorage 'cieloo_v7'. Auth: sessionStorage 'cieloo_auth'. Default state has modules.pos=true so caisses-input is visible on first render. Prospect view auto-commits draft via debounced useEffect (400ms) — no explicit save button on prospect steps.",
+  "rca of the issue": "N/A — no blocking bugs found. Only one minor structural inconsistency between ProForma and RecapTable sub-row placement noted as design feedback."
+}

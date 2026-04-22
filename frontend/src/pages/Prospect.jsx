@@ -1,0 +1,410 @@
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useApp } from "@/context/AppContext";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Blocks,
+  Sliders,
+  GraduationCap,
+  Receipt,
+  Minus,
+  Plus,
+  Users,
+  MonitorSmartphone,
+  ExternalLink,
+  Sparkles,
+} from "lucide-react";
+import { MODULES_DEF, fmtEUR, fmtTND, computeTotals } from "@/lib/store";
+import RecapTable from "@/components/RecapTable";
+
+const STEPS = [
+  { key: 1, label: "Modules", icon: Blocks },
+  { key: 2, label: "Configuration", icon: Sliders },
+  { key: 3, label: "Services", icon: GraduationCap },
+  { key: 4, label: "Récapitulatif", icon: Receipt },
+];
+
+export default function Prospect() {
+  const { draft, updateDraft, commitDraft, state } = useApp();
+  const [step, setStep] = useState(1);
+  const navigate = useNavigate();
+  const t = computeTotals(draft);
+
+  // Auto-commit whenever user changes something in prospect view (their changes should persist)
+  useEffect(() => {
+    const id = setTimeout(() => commitDraft(), 400);
+    return () => clearTimeout(id);
+  }, [draft, commitDraft]);
+
+  const toggleMod = (id) =>
+    updateDraft((d) => ({ ...d, modules: { ...d.modules, [id]: !d.modules[id] } }));
+
+  const setUsers = (v) =>
+    updateDraft({ users: Math.max(0, parseInt(v) || 0) });
+  const setCaisses = (v) =>
+    updateDraft({ caisses: Math.max(1, parseInt(v) || 1) });
+
+  return (
+    <div className="min-h-screen w-full bg-slate-50">
+      {/* Top bar */}
+      <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 md:px-10">
+        <div className="flex items-center gap-5">
+          <button
+            onClick={() => navigate("/admin/apercu")}
+            data-testid="prospect-back-admin"
+            className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
+          >
+            <ArrowLeft size={16} /> Back-office
+          </button>
+          <div className="font-display text-xl tracking-tight">
+            <span className="font-bold text-slate-900">Ciel</span>
+            <span className="font-light italic text-blue-600">Oo</span>
+          </div>
+          <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold">
+            <Sparkles size={12} /> Composez votre offre
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <div className="text-[10px] text-slate-400 uppercase tracking-[0.15em]">Total mensuel HT</div>
+            <div className="font-display font-semibold text-slate-900 nums">{fmtEUR(t.mensNet)}</div>
+          </div>
+          <button
+            onClick={() => navigate("/proforma")}
+            data-testid="prospect-proforma-btn"
+            className="hidden md:inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+          >
+            <ExternalLink size={14} /> Pro Forma
+          </button>
+        </div>
+      </header>
+
+      {/* Hero / Wizard stepper */}
+      <div className="max-w-6xl mx-auto px-6 md:px-10 pt-10">
+        <div className="flex items-center justify-between relative mb-10" data-testid="wizard-steps">
+          <div className="absolute top-5 left-0 right-0 h-0.5 bg-slate-200 -z-10" />
+          <div
+            className="absolute top-5 left-0 h-0.5 bg-blue-600 transition-all duration-500 -z-10"
+            style={{ width: `${((step - 1) / (STEPS.length - 1)) * 100}%` }}
+          />
+          {STEPS.map((s) => {
+            const active = s.key === step;
+            const done = s.key < step;
+            const Icon = s.icon;
+            return (
+              <button
+                key={s.key}
+                onClick={() => setStep(s.key)}
+                data-testid={`wizard-step-${s.key}`}
+                className="flex flex-col items-center gap-2 bg-slate-50 px-2 transition-colors"
+              >
+                <div
+                  className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all ${
+                    active
+                      ? "border-blue-600 bg-white text-blue-600 ring-4 ring-blue-100"
+                      : done
+                      ? "border-blue-600 bg-blue-600 text-white"
+                      : "border-slate-300 bg-white text-slate-400"
+                  }`}
+                >
+                  {done ? <Check size={16} strokeWidth={3} /> : <Icon size={16} />}
+                </div>
+                <span
+                  className={`text-xs font-medium ${
+                    active ? "text-blue-700" : done ? "text-slate-900" : "text-slate-500"
+                  }`}
+                >
+                  {s.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Step 1 — Modules */}
+        {step === 1 && (
+          <Section title="Choisissez vos modules" subtitle={`${MODULES_DEF.length} modules essentiels · ${draft.pModule} € / module / mois`}>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {MODULES_DEF.map((m) => {
+                const active = draft.modules[m.id];
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => toggleMod(m.id)}
+                    data-testid={`prospect-mod-${m.id}`}
+                    className={`text-left rounded-xl border p-5 transition-all ${
+                      active
+                        ? "border-blue-600 bg-blue-50/50 ring-2 ring-blue-600/20 shadow-md"
+                        : "border-slate-200 bg-white hover:border-blue-300 hover:shadow-md"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div>
+                        <div className="font-display font-semibold text-slate-900 text-base">{m.name}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">{m.desc}</div>
+                      </div>
+                      <div
+                        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors shrink-0 ${
+                          active ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white"
+                        }`}
+                      >
+                        {active && <Check size={14} strokeWidth={3} />}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                      <div className="text-sm font-semibold text-blue-700 nums">
+                        {m.id === "pos" ? `${draft.pCaisse1} € / caisse` : `${draft.pModule} € / mois`}
+                      </div>
+                      {m.id !== "pos" && (
+                        <div className="text-[11px] text-emerald-600 font-medium">✓ Admin inclus</div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <NavButtons onNext={() => setStep(2)} nextLabel="Configuration" />
+          </Section>
+        )}
+
+        {/* Step 2 — Configuration */}
+        {step === 2 && (
+          <Section title="Configurez vos accès" subtitle="Utilisateurs supplémentaires et caisses POS">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <ConfigCard
+                icon={Users}
+                label="Utilisateurs supplémentaires"
+                hint={`${draft.pUser} € / utilisateur supplémentaire / mois`}
+              >
+                <div className="flex items-center justify-between">
+                  <Stepper value={draft.users} onChange={setUsers} min={0} testid="prospect-users" />
+                  <div className="text-sm text-slate-600 nums">
+                    × {draft.pUser} € = <strong className="text-slate-900">{fmtEUR(t.extraUsers * draft.pUser)}</strong> / mois
+                  </div>
+                </div>
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-700 mt-4">
+                  <strong>{t.selModules.length || "?"} administrateur(s) métier inclus</strong> — 1 par module sélectionné
+                </div>
+              </ConfigCard>
+
+              {draft.modules.pos ? (
+                <ConfigCard
+                  icon={MonitorSmartphone}
+                  label="Caisses POS"
+                  hint={`1ère caisse : ${draft.pCaisse1} € · supplémentaires : ${draft.pCaisseN} €`}
+                >
+                  <div className="flex items-center justify-between">
+                    <Stepper value={draft.caisses} onChange={setCaisses} min={1} testid="prospect-caisses" />
+                    <div className="text-sm text-slate-600 nums">
+                      = <strong className="text-slate-900">{fmtEUR((draft.pCaisse1 + Math.max(0, draft.caisses - 1) * draft.pCaisseN))}</strong> / mois
+                    </div>
+                  </div>
+                </ConfigCard>
+              ) : (
+                <ConfigCard icon={MonitorSmartphone} label="Module POS désactivé" hint="Retournez à l'étape 1 pour l'activer">
+                  <div className="text-xs text-slate-500">Le module CielOo POS n'est pas sélectionné.</div>
+                </ConfigCard>
+              )}
+            </div>
+
+            <NavButtons onPrev={() => setStep(1)} onNext={() => setStep(3)} nextLabel="Services & Formation" />
+          </Section>
+        )}
+
+        {/* Step 3 — Services */}
+        {step === 3 && (
+          <Section title="Services & Formation" subtitle="Prestations uniques facturées à la mise en service">
+            <div className="space-y-4">
+              {draft.sf.map((l, i) => {
+                if (l.requiresPOS && !draft.modules.pos) return null;
+                if (!l.active) return null;
+                return (
+                  <div key={l.id} className="rounded-xl border border-slate-200 bg-white p-5">
+                    <div className="flex items-start justify-between gap-4 flex-wrap">
+                      <div className="flex-1 min-w-[240px]">
+                        <div className="font-display font-semibold text-slate-900">{l.titre}</div>
+                        <ul className="mt-2 text-xs text-slate-500 space-y-1">
+                          {l.details.map((d, j) => (
+                            <li key={j} className="flex gap-2">
+                              <span className="text-blue-600">·</span>
+                              <span>{d}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        {l.isFormation && (
+                          <div>
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Quantité (½ j)</div>
+                            <Stepper
+                              value={l.qty}
+                              onChange={(v) =>
+                                updateDraft((d) => ({
+                                  ...d,
+                                  sf: d.sf.map((x, idx) =>
+                                    idx === i ? { ...x, qty: Math.max(1, parseInt(v) || 1) } : x
+                                  ),
+                                }))
+                              }
+                              min={1}
+                              testid={`prospect-sf-qty-${l.id}`}
+                            />
+                          </div>
+                        )}
+                        <div className="text-right">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                            {l.isFormation ? `${l.qty} × ${l.prix} €` : "Forfait"}
+                          </div>
+                          <div className="font-display font-semibold text-blue-700 text-lg nums">
+                            {fmtEUR(l.isFormation ? l.qty * l.prix : l.prix)}
+                          </div>
+                          <div className="text-[11px] text-slate-400 nums">≈ {fmtTND(l.isFormation ? l.qty * l.prix : l.prix, state)}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 rounded-xl bg-[#0B1220] text-white px-6 py-4 flex items-center justify-between" data-testid="sf-subtotal">
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.15em] text-slate-400">Sous-total Service & Formation</div>
+                <div className="text-xs text-slate-400 mt-0.5">{t.sfVisible.length} prestation(s) · paiement unique</div>
+              </div>
+              <div className="text-right">
+                <div className="font-display font-bold text-2xl nums">{fmtEUR(t.sfNet)}</div>
+                <div className="text-xs text-slate-400 nums">TTC : {fmtEUR(t.sfTtc)} · ≈ {fmtTND(t.sfNet, state)}</div>
+              </div>
+            </div>
+
+            <NavButtons onPrev={() => setStep(2)} onNext={() => setStep(4)} nextLabel="Récapitulatif" />
+          </Section>
+        )}
+
+        {/* Step 4 — Récap */}
+        {step === 4 && (
+          <Section title="Récapitulatif de votre offre" subtitle="Vérifiez le détail avant de générer la proposition commerciale">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+              <div className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white p-6">
+                <div className="text-xs uppercase tracking-[0.15em] text-blue-100">Abonnement mensuel HT</div>
+                <div className="font-display font-bold text-4xl mt-2 nums">{fmtEUR(t.mensNet)}</div>
+                <div className="text-xs text-blue-100 mt-1 nums">≈ {fmtTND(t.mensNet, state)} / mois</div>
+              </div>
+              <div className="rounded-2xl bg-[#0B1220] text-white p-6">
+                <div className="text-xs uppercase tracking-[0.15em] text-slate-400">Services & Installation HT</div>
+                <div className="font-display font-bold text-4xl mt-2 nums">{fmtEUR(t.sfNet)}</div>
+                <div className="text-xs text-slate-400 mt-1 nums">≈ {fmtTND(t.sfNet, state)} · paiement unique</div>
+              </div>
+            </div>
+
+            <RecapTable state={draft} totals={t} />
+
+            <div className="mt-6 flex items-center justify-between flex-wrap gap-3">
+              <button
+                onClick={() => setStep(3)}
+                data-testid="prospect-prev-step"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                <ArrowLeft size={14} /> Retour
+              </button>
+              <button
+                onClick={() => navigate("/proforma")}
+                data-testid="prospect-generate-btn"
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
+              >
+                Générer ma proposition commerciale <ArrowRight size={16} />
+              </button>
+            </div>
+          </Section>
+        )}
+
+        <div className="h-20" />
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, subtitle, children }) {
+  return (
+    <div className="mb-10 mt-6">
+      <div className="mb-6">
+        <h2 className="font-display text-3xl font-semibold text-slate-900 tracking-tight">{title}</h2>
+        {subtitle && <p className="text-sm text-slate-500 mt-2">{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function NavButtons({ onPrev, onNext, nextLabel = "Suivant" }) {
+  return (
+    <div className="mt-8 flex items-center justify-between flex-wrap gap-3">
+      {onPrev ? (
+        <button
+          onClick={onPrev}
+          data-testid="wizard-prev-btn"
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+        >
+          <ArrowLeft size={14} /> Retour
+        </button>
+      ) : (
+        <span />
+      )}
+      <button
+        onClick={onNext}
+        data-testid="wizard-next-btn"
+        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
+      >
+        {nextLabel} <ArrowRight size={16} />
+      </button>
+    </div>
+  );
+}
+
+function ConfigCard({ icon: Icon, label, hint, children }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5">
+      <div className="flex items-center gap-2 mb-2">
+        <Icon size={16} className="text-blue-600" />
+        <div className="font-display font-semibold text-slate-900 text-sm">{label}</div>
+      </div>
+      {hint && <div className="text-xs text-slate-500 mb-4">{hint}</div>}
+      {children}
+    </div>
+  );
+}
+
+function Stepper({ value, onChange, min = 0, testid }) {
+  return (
+    <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(min, (value || 0) - 1))}
+        data-testid={`${testid}-dec`}
+        className="w-8 h-8 flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
+      >
+        <Minus size={14} />
+      </button>
+      <input
+        type="number"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        data-testid={`${testid}-input`}
+        className="w-12 text-center text-sm font-semibold text-slate-900 outline-none bg-transparent nums"
+        min={min}
+      />
+      <button
+        type="button"
+        onClick={() => onChange((value || 0) + 1)}
+        data-testid={`${testid}-inc`}
+        className="w-8 h-8 flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
+      >
+        <Plus size={14} />
+      </button>
+    </div>
+  );
+}
