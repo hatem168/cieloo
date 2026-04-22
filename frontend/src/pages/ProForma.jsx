@@ -228,14 +228,18 @@ export default function ProForma() {
                 <span className="flex-1">Installation</span>
                 <span className="text-slate-500 text-xs">Forfait :</span>
                 <span className="font-semibold text-slate-900">{fmtEUR(totals.installNet)}</span>
-                <span className="text-slate-400 text-xs">({fmtTND(totals.installNet, state)})</span>
+                {!mono && (
+                  <span className="text-slate-400 text-xs">({fmtTND(totals.installNet, state)})</span>
+                )}
               </li>
               <li>
                 <div className="flex items-center gap-2">
                   <span className="text-slate-400">└──</span>
                   <span className="flex-1">Formation</span>
                   <span className="font-semibold text-slate-900">{fmtEUR(totals.formationTotal)}</span>
-                  <span className="text-slate-400 text-xs">({fmtTND(totals.formationTotal, state)})</span>
+                  {!mono && (
+                    <span className="text-slate-400 text-xs">({fmtTND(totals.formationTotal, state)})</span>
+                  )}
                 </div>
                 <ul className="ml-6 mt-1 space-y-1">
                   {totals.formBO?.visible && (
@@ -243,7 +247,9 @@ export default function ProForma() {
                       <span className="text-slate-400">├──</span>
                       <span className="flex-1 text-slate-600">Back Office</span>
                       <span className="font-semibold text-slate-900">{fmtEUR(totals.formBONet)}</span>
-                      <span className="text-slate-400 text-xs">({fmtTND(totals.formBONet, state)})</span>
+                      {!mono && (
+                        <span className="text-slate-400 text-xs">({fmtTND(totals.formBONet, state)})</span>
+                      )}
                     </li>
                   )}
                   {totals.formPOS?.visible && (
@@ -251,7 +257,9 @@ export default function ProForma() {
                       <span className="text-slate-400">└──</span>
                       <span className="flex-1 text-slate-600">Front Office</span>
                       <span className="font-semibold text-slate-900">{fmtEUR(totals.formPOSNet)}</span>
-                      <span className="text-slate-400 text-xs">({fmtTND(totals.formPOSNet, state)})</span>
+                      {!mono && (
+                        <span className="text-slate-400 text-xs">({fmtTND(totals.formPOSNet, state)})</span>
+                      )}
                     </li>
                   )}
                 </ul>

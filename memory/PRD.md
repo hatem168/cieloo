@@ -64,8 +64,16 @@ Refonte du module "Gestion des Devis" : ajout d'un bouton Enregistrer explicite 
 - [x] Migration auto `localStorage v9 → v10` : `posInstances[i].remisePct/Amt` → `mainRemisePct/mainRemiseAmt`
 - [x] Colonne Remise du récapitulatif remplie directement par ligne (plus de sous-ligne séparée "Remise POS — enseigne")
 
+### Itération 5 (22/04/2026) — POS en 3 redevances distinctes + Sélecteur Mono/Multi-devise
+- [x] **POS décomposé en 3 redevances par enseigne** (Module POS Back-Office, Caisse Principale Front-Office, Caisses supplémentaires) — chaque ligne avec prix forçable + remise %/€ bidirectionnelle
+- [x] Nouveau prix par défaut `pPosBackOffice` (40 €) dans la Grille tarifaire
+- [x] **Sélecteur Mono / Multi-devise** dans Devises (`display-mode-mono` / `display-mode-multi`)
+   - Multi : EUR + équivalent TND (taux configurable)
+   - Mono : EUR uniquement (masque la colonne TND, le taux de change et le suffixe `(xxx TND)` dans l'arborescence des totaux et le grand total)
+- [x] Migration auto `v10 → v11` : defaults `backOfficePrice`, `mainPrice` appliqués depuis les anciens états
+
 ### Tests
-- Itération 4 : 8/8 batches OK (100%) — [iteration_4.json](/app/test_reports/iteration_4.json). Aucun bug trouvé.
+- Itération 5 : 34/34 assertions OK (100% après fix d'un bug mineur détecté par l'agent de test) — [iteration_5.json](/app/test_reports/iteration_5.json)
 
 ## Backlog / Améliorations à venir (confirmé par utilisateur)
 - **Historique Multi-devis** : liste des offres par client, sélecteur, recherche (nécessite backend FastAPI + MongoDB)
